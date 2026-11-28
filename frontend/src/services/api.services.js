@@ -58,3 +58,15 @@ export const fetchUserData = async () => {
   const res = await api.get("/dashboard/member/fetchUserData");
   return res.data;
 }
+
+export const uploadDocument = async (formData) => {
+  const res = await api.post("/document/uploadFile", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
+export const fetchMaterials = async () => {
+  const res = await api.get("/document/materials");
+  return res.data;
+};

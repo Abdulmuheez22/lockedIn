@@ -113,3 +113,28 @@ export const dpfTable = pgTable( "dpf",{
   },
   (t) => [unique("dpf_user_date_unique").on(t.userId, t.entryDate)],
 );
+
+
+export const documents = pgTable('documents', {
+  
+  id: uuid().primaryKey().defaultRandom(),
+  
+  uploaderId: uuid('uploaderId').notNull().references(() => usersTable.id),
+
+  url: text('url').notNull(),
+  
+  publicId: text('public_id').notNull(),
+  
+  resourceType: text('resource_type').notNull(),
+  
+  originalName: text('original_name').notNull(),
+  
+  mimeType: text('mime_type').notNull(),
+  
+  size: integer('size').notNull(),
+
+  fileHash: text('file_hash').notNull(),
+  
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+
+});

@@ -5,6 +5,8 @@ import {
   fetchTodayDpfStatus,
   fetchUserData,
 } from "../../services/api.services.js";
+import DocumentUpload from "./DocumentUpload.jsx";
+import FetchMaterial from "./fetchMaterial.jsx";
 import MemberAnalyticsDashboard from "./MemberAnalyticsDashboard.jsx";
 import PulseLoader from "../PulseLoader.jsx";
 import {
@@ -35,6 +37,7 @@ import {
   Mail,
   Phone,
   UserRound,
+  FolderOpen,
 } from "lucide-react";
 
 const REQUIRED_KEYS = [
@@ -805,14 +808,10 @@ export default function MemberDashboard() {
 
   const navItems = [
     { id: "overview", label: "Overview", icon: <DashboardIcon /> },
-    {
-      id: "dpf",
-      label: "DPF",
-      fullName: "Daily Performance Form",
-      icon: <DpfIcon />,
-    },
+    { id: "dpf", label: "DPF", fullName: "Daily Performance Form", icon: <DpfIcon />, },
+    { id: "materials", label: "Library", icon: <FolderOpen /> },
     { id: "analytics", label: "Analytics", icon: <AnalyticsIcon /> },
-    { id: "upload materials", label: "Upload material", icon: <UploadIcon /> },
+    { id: "upload materials", label: "Upload to Library", icon: <UploadIcon /> },
     { id: "tutorial", label: "Tutorial", icon: <BookOpen /> },
     { id: "notifications", label: "Notifications", icon: <BellIcon /> },
     { id: "profile", label: "Profile", icon: <UserRound /> },
@@ -1658,24 +1657,27 @@ export default function MemberDashboard() {
                 )}
               </main>
             </div>
-          ) : activeNav === "upload materials" ? (
-            <section
-              role="status"
-              className="flex min-h-[50vh] flex-col items-center justify-center rounded-3xl border border-[#eaeaea] bg-white px-6 py-12 text-center shadow-xs"
-            >
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-[#f5f5f5] text-[#0a0a0a]">
-                <UploadIcon />
-              </span>
-              <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#737373]">
-                Coming soon
-              </p>
-              <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0a0a0a]">
-                Upload Materials
+          ) : activeNav === "materials" ? (
+            <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-8">
+              <h2 className="mb-4 text-xl font-bold tracking-tight text-[#0a0a0a]">
+                Library
               </h2>
-              <p className="mt-2 max-w-md text-sm text-[#737373]">
-                We&apos;re preparing this feature now. Please check back soon
-                for updates.
-              </p>
+              <FetchMaterial />
+            </section>
+          ) : activeNav === "upload materials" ? (
+            <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-8">
+              <div className="mb-6">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#737373]">
+                  {/* Study resources */}
+                </p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0a0a0a]">
+                  Upload to Library
+                </h2>
+                <p className="mt-2 text-sm text-[#737373]">
+                  Add a PDF, Word document, or image to your library.
+                </p>
+              </div>
+              <DocumentUpload />
             </section>
           ) : activeNav === "notifications" ? (
             <section
