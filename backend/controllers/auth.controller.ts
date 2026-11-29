@@ -15,12 +15,6 @@ import { passwordHasher, verifyPassword } from "../utils/bcrpt.js";
 import { generateOtp } from "../utils/otp.js";
 import { sendOtp } from "../utils/emailService.js";
 import {
-  generateAccessToken,
-  generateRefreshToken,
-  hashToken,
-  verifyRefreshToken,
-} from "../utils/token.js";
-import {
   accessCookieOptions,
   refreshCookieOptions,
   clearCookieOptions,
@@ -169,26 +163,26 @@ export const otpVerification = async (req: Request, res: Response) => {
       .set({ isEmailVerified: true, otp: null, expiresAt: null })
       .where(eq(usersTable.email, validatedEmail));
 
-    const accessToken = generateAccessToken(userData);
+    // const accessToken = generateAccessToken(userData);
 
-    const refreshToken = generateRefreshToken(userData);
+    // const refreshToken = generateRefreshToken(userData);
 
-    await db
-      .update(usersTable)
-      .set({ refreshToken: hashToken(refreshToken) })
-      .where(eq(usersTable.id, userData.id));
+    // await db
+    //   .update(usersTable)
+    //   .set({ refreshToken: hashToken(refreshToken) })
+    //   .where(eq(usersTable.id, userData.id));
 
-    console.log("Email verified successfully");
+    // console.log("Email verified successfully");
 
-    return res
-      .status(200)
-      .cookie("accessToken", accessToken, accessCookieOptions)
-      .cookie("refreshToken", refreshToken, refreshCookieOptions)
-      .json({
-        message: "Email verified successfully",
-        user: { id: userData.id, email: userData.email, role: userData.role },
-        accessToken,
-      });
+    // return res
+    //   .status(200)
+    //   .cookie("accessToken", accessToken, accessCookieOptions)
+    //   .cookie("refreshToken", refreshToken, refreshCookieOptions)
+    //   .json({
+    //     message: "Email verified successfully",
+    //     user: { id: userData.id, email: userData.email, role: userData.role },
+    //     accessToken,
+    //   });
   } catch (error) {
     console.log("otpVerification error: ", error);
     return res.status(500).json({ message: "error verifying otp" });
@@ -226,93 +220,30 @@ export const signIn = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Invalid password" });
     }
 
-    const accessToken = generateAccessToken(user);
+    // const accessToken = generateAccessToken(user);
 
-    const refreshToken = generateRefreshToken(user);
+    // const refreshToken = generateRefreshToken(user);
 
-    await db
-      .update(usersTable)
-      .set({ refreshToken: hashToken(refreshToken) })
-      .where(eq(usersTable.id, user.id));
+    // await db
+    //   .update(usersTable)
+    //   .set({ refreshToken: hashToken(refreshToken) })
+    //   .where(eq(usersTable.id, user.id));
 
-    return res
-      .status(200)
-      .cookie("accessToken", accessToken, accessCookieOptions)
-      .cookie("refreshToken", refreshToken, refreshCookieOptions)
-      .json({
-        user: { id: user.id, email: user.email },
-        accessToken,
-        message: "Logged in successfully",
-      });
+    // return res
+    //   .status(200)
+    //   .cookie("accessToken", accessToken, accessCookieOptions)
+    //   .cookie("refreshToken", refreshToken, refreshCookieOptions)
+    //   .json({
+    //     user: { id: user.id, email: user.email },
+    //     accessToken,
+    //     message: "Logged in successfully",
+    //   });
   } catch (error) {
     console.log("signIn error: ", error);
     return res.status(500).json({ message: "error signing in" });
   }
 };
 
-export const refreshSession = async (req: Request, res: Response) => {
-  const refreshToken: unknown = req.cookies?.refreshToken;
-
-  if (typeof refreshToken !== "string" || !refreshToken) {
-    res.clearCookie("accessToken", clearCookieOptions);
-    res.clearCookie("refreshToken", clearCookieOptions);
-    res.status(401).json({ message: "Refresh token required" });
-    return;
-  }
-
-  let userId: string;
-
-  try {
-    userId = verifyRefreshToken(refreshToken).sub;
-  } catch {
-    res.clearCookie("accessToken", clearCookieOptions);
-    res.clearCookie("refreshToken", clearCookieOptions);
-    res.status(401).json({ message: "Invalid or expired refresh token" });
-    return;
-  }
-
-  try {
-    const [user] = await db
-      .select({
-        id: usersTable.id,
-        email: usersTable.email,
-        fullName: usersTable.fullName,
-        role: usersTable.role,
-        refreshToken: usersTable.refreshToken,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-
-    if (!user || user.refreshToken !== hashToken(refreshToken)) {
-      res.clearCookie("accessToken", clearCookieOptions);
-      res.clearCookie("refreshToken", clearCookieOptions);
-      res.status(401).json({ message: "Invalid or expired refresh token" });
-      return;
-    }
-
-    const accessToken = generateAccessToken(user);
-    const rotatedRefreshToken = generateRefreshToken(user);
-
-    await db
-      .update(usersTable)
-      .set({ refreshToken: hashToken(rotatedRefreshToken) })
-      .where(eq(usersTable.id, user.id));
-
-    res
-      .status(200)
-      .cookie("accessToken", accessToken, accessCookieOptions)
-      .cookie("refreshToken", rotatedRefreshToken, refreshCookieOptions)
-      .json({
-        message: "Session refreshed",
-        user: { id: user.id, email: user.email },
-        accessToken,
-      });
-  } catch (error) {
-    console.error("refreshSession error:", error);
-    res.status(500).json({ message: "Unable to refresh session" });
-  }
-};
 
 export const resendOtp = async (req: Request, res: Response) => {
   try {

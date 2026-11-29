@@ -16,11 +16,6 @@ isProd: process.env.NODE_ENV === "production",
  accessTokenSecret: process.env.ACCESS_TOKEN_SECRET,
  refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET,
  cloudinaryUrl: process.env.CLOUDINARY_URL,
-  cookie: {
-    name: "token",
-    base: { httpOnly: true, secure: isProd, sameSite: "lax", path: "/" },
-    maxAge: 10 * min, 
-  },
 };
 
 export default env;
