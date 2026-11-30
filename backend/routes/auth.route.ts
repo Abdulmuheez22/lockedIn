@@ -9,6 +9,7 @@ import {
   resetPassword,
 } from "../controllers/auth.controller.js";
 
+
 const auth = Router();
 
 auth.post("/signUp", signUp);

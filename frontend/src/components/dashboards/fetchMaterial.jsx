@@ -87,7 +87,7 @@ export default function FetchMaterial() {
     return (
       <div className="w-full max-w-2xl mx-auto bg-white rounded-3xl p-8 border border-[#eaeaea] shadow-sm flex flex-col items-center justify-center min-h-[200px]">
         <Spinner />
-        <p className="text-xs font-semibold text-[#737373] mt-3 tracking-wide">Loading your library...</p>
+        <p className="text-xs font-semibold text-[#737373] mt-3 tracking-wide">Loading library...</p>
       </div>
     );
   }
@@ -107,9 +107,9 @@ export default function FetchMaterial() {
         <div className="w-12 h-12 rounded-2xl bg-[#fafafa] border border-[#e5e5e5] mx-auto flex items-center justify-center text-[#737373] mb-3 shadow-xs">
           <FileIcon />
         </div>
-        <p className="text-sm font-bold text-[#0a0a0a]">Your library is empty</p>
+        <p className="text-sm font-bold text-[#0a0a0a]">library is empty</p>
         <p className="text-xs text-[#737373] mt-1">
-          Upload a file to add it to your library.
+          Upload a file to add it to library.
         </p>
       </div>
     );
@@ -119,12 +119,12 @@ export default function FetchMaterial() {
     <div className="w-full max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-8 border border-[#eaeaea] shadow-sm">
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0f0]">
         <div>
-          <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">Your Library</h3>
+          {/* <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">Library</h3> */}
           <p className="text-xs text-[#737373] mt-0.5">{materials.length} document{materials.length === 1 ? '' : 's'} available</p>
         </div>
-        <div className="px-3 py-1 rounded-full bg-[#fafafa] border border-[#e5e5e5] text-xs font-semibold text-[#0a0a0a]">
+        {/* <div className="px-3 py-1 rounded-full bg-[#fafafa] border border-[#e5e5e5] text-xs font-semibold text-[#0a0a0a]">
           Library
-        </div>
+        </div> */}
       </div>
 
       <motion.ul variants={container} initial="hidden" animate="show" className="divide-y divide-[#eaeaea]">

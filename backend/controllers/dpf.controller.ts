@@ -32,10 +32,10 @@ export const dpfRegistrationHandler = async (
   res: Response,
 ) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Authentication required" });
     }
 
     const request = dpfSchema.safeParse(req.body);
@@ -84,10 +84,10 @@ export const dpfRegistrationHandler = async (
 
 export const fetchTodayDpfStatusHandler = async ( req: Request, res: Response, ) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Authentication required" });
     }
 
     const entries = await db
@@ -108,10 +108,10 @@ export const fetchTodayDpfStatusHandler = async ( req: Request, res: Response, )
 
 export const fetchDpfAnalyticsHandler = async ( req: Request, res: Response ) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Authentication required" });
     }
 
     const entries = await db.select({

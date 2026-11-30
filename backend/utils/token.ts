@@ -22,6 +22,32 @@ export const signRefreshJWT = (userId: string) => {
   );
 };
 
-export const verifyAccessToken = (token: string) => {
-  return jwt.verify(token, env.accessTokenSecret as string);
+export const verifyAccessToken = (token: string): string => {
+  const decoded = jwt.verify(token, env.accessTokenSecret as string);
+
+  if (typeof decoded === "string") {
+    throw new jwt.JsonWebTokenError("invalid token payload");
+  }
+
+  if (typeof decoded.userId !== "string") {
+    throw new jwt.JsonWebTokenError("invalid token payload");
+  }
+
+  return decoded.userId;
+};
+
+
+
+export const verifyRefreshToken = (token: string): string => {
+  const decoded = jwt.verify(token, env.refreshTokenSecret as string);
+
+  if (typeof decoded === "string") {
+    throw new jwt.JsonWebTokenError("invalid token payload");
+  }
+
+  if (typeof decoded.userId !== "string") {
+    throw new jwt.JsonWebTokenError("invalid token payload");
+  }
+
+  return decoded.userId;
 };

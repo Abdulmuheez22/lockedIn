@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { CookieOptions, Request, Response } from "express";
 import {
   signUpSchema,
   otpSchema,
@@ -11,22 +11,11 @@ import {
 import { db } from "../src/index.js";
 import { usersTable } from "../src/db/schema.js";
 import { eq } from "drizzle-orm";
-import { passwordHasher, verifyPassword } from "../utils/bcrpt.js";
+import { hashToken, passwordHasher, verifyPassword } from "../utils/bcrpt.js";
 import { generateOtp } from "../utils/otp.js";
 import { sendOtp } from "../utils/emailService.js";
-import {
-  accessCookieOptions,
-  refreshCookieOptions,
-  clearCookieOptions,
-} from "../utils/cookies.js";
-import env from "../config/env.js";
-
-// function createTokenPair(user: { id: string; email: string }) {
-//   return {
-//     accessToken: generateAccessToken(user),
-//     refreshToken: generateRefreshToken(user),
-//   };
-// }
+import { signAccessJWT, signRefreshJWT } from "../utils/token.js";
+import { accessTokenCookies, refreshTokenCookies } from "../utils/cookies.js";
 
 export const signUp = async (req: Request, res: Response) => {
   try {
@@ -57,16 +46,11 @@ export const signUp = async (req: Request, res: Response) => {
     const hashedOtp = await passwordHasher(otp);
 
     const otpLifeSpan = 10 * 60 * 1000; // this is equivalent to 10 min in calculation
-    // function createTokenPair(user: { id: string; email: string }) {
-    //   return {
-    //     accessToken: generateAccessToken(user),
-    //     refreshToken: generateRefreshToken(user),
-    //   };
-    // }
+
     const sentAt = new Date();
-    
+
     const expireAt = new Date(sentAt.getTime() + otpLifeSpan);
-    
+
     try {
       await sendOtp(validatedRequest.data.email, firstName, otp);
     } catch (error) {
@@ -93,9 +77,8 @@ export const signUp = async (req: Request, res: Response) => {
       isEmailVerified: false,
     });
 
-
     console.log("Account created");
-    
+
     return res.status(201).json({
       message:
         "Your account have be created Successfully!, Check your email for verification OTP",
@@ -158,31 +141,42 @@ export const otpVerification = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Invalid OTP" });
     }
 
-    await db
-      .update(usersTable)
-      .set({ isEmailVerified: true, otp: null, expiresAt: null })
-      .where(eq(usersTable.email, validatedEmail));
-
-    // const accessToken = generateAccessToken(userData);
-
-    // const refreshToken = generateRefreshToken(userData);
-
     // await db
     //   .update(usersTable)
-    //   .set({ refreshToken: hashToken(refreshToken) })
-    //   .where(eq(usersTable.id, userData.id));
+    //   .set({ })
+    //   .where(eq(usersTable.email, validatedEmail));
 
-    // console.log("Email verified successfully");
+    const accessToken = signAccessJWT(userData.id);
 
-    // return res
-    //   .status(200)
-    //   .cookie("accessToken", accessToken, accessCookieOptions)
-    //   .cookie("refreshToken", refreshToken, refreshCookieOptions)
-    //   .json({
-    //     message: "Email verified successfully",
-    //     user: { id: userData.id, email: userData.email, role: userData.role },
-    //     accessToken,
-    //   });
+    const refreshToken = signRefreshJWT(userData.id);
+
+    const hasedRefreshToken = hashToken(refreshToken);
+
+    await db
+      .update(usersTable)
+      .set({
+        refreshToken: hasedRefreshToken,
+        isEmailVerified: true,
+        otp: null,
+        expiresAt: null,
+      })
+      .where(eq(usersTable.id, userData.id));
+
+    console.log("Email verified successfully");
+
+    return res
+      .status(200)
+      .cookie("accessToken", accessToken, accessTokenCookies as CookieOptions)
+      .cookie(
+        "refreshToken",
+        refreshToken,
+        refreshTokenCookies as CookieOptions,
+      )
+      .json({
+        message: "Email verified successfully",
+        user: { id: userData.id, email: userData.email, role: userData.role },
+        accessToken,
+      });
   } catch (error) {
     console.log("otpVerification error: ", error);
     return res.status(500).json({ message: "error verifying otp" });
@@ -220,30 +214,35 @@ export const signIn = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Invalid password" });
     }
 
-    // const accessToken = generateAccessToken(user);
+    const accessToken = signAccessJWT(user.id);
 
-    // const refreshToken = generateRefreshToken(user);
+    const refreshToken = signRefreshJWT(user.id);
 
-    // await db
-    //   .update(usersTable)
-    //   .set({ refreshToken: hashToken(refreshToken) })
-    //   .where(eq(usersTable.id, user.id));
+    const hasedRefreshToken = hashToken(refreshToken);
 
-    // return res
-    //   .status(200)
-    //   .cookie("accessToken", accessToken, accessCookieOptions)
-    //   .cookie("refreshToken", refreshToken, refreshCookieOptions)
-    //   .json({
-    //     user: { id: user.id, email: user.email },
-    //     accessToken,
-    //     message: "Logged in successfully",
-    //   });
+    await db
+      .update(usersTable)
+      .set({ refreshToken: hasedRefreshToken })
+      .where(eq(usersTable.id, user.id));
+
+    return res
+      .status(200)
+      .cookie("accessToken", accessToken, accessTokenCookies as CookieOptions)
+      .cookie(
+        "refreshToken",
+        refreshToken,
+        refreshTokenCookies as CookieOptions,
+      )
+      .json({
+        user: { id: user.id, email: user.email },
+        accessToken,
+        message: "Logged in successfully",
+      });
   } catch (error) {
     console.log("signIn error: ", error);
     return res.status(500).json({ message: "error signing in" });
   }
 };
-
 
 export const resendOtp = async (req: Request, res: Response) => {
   try {
@@ -303,7 +302,6 @@ export const resendOtp = async (req: Request, res: Response) => {
   }
 };
 
-
 export const forgetPassword1 = async (req: Request, res: Response) => {
   try {
     const request = forgetPasswordSchema.safeParse(req.body);
@@ -314,7 +312,10 @@ export const forgetPassword1 = async (req: Request, res: Response) => {
 
     const { email } = request.data;
 
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email));
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -322,68 +323,82 @@ export const forgetPassword1 = async (req: Request, res: Response) => {
 
     const COOLDOWN_MS = 60 * 1000;
 
-    if ( user.lastOtpSentAt && Date.now() - new Date(user.lastOtpSentAt).getTime() < COOLDOWN_MS ) {
-      return res.status(429).json({ message: "Wait before requesting another code" });
+    if (
+      user.lastOtpSentAt &&
+      Date.now() - new Date(user.lastOtpSentAt).getTime() < COOLDOWN_MS
+    ) {
+      return res
+        .status(429)
+        .json({ message: "Wait before requesting another code" });
     }
 
     const otp = generateOtp();
 
     const hashedOtp = await passwordHasher(otp);
 
-    await db.update(usersTable).set({
+    await db
+      .update(usersTable)
+      .set({
         otp: hashedOtp,
         lastOtpSentAt: new Date(),
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      }).where(eq(usersTable.id, user.id));
+      })
+      .where(eq(usersTable.id, user.id));
 
     const firstName = user.fullName.trim().split(/\s+/)[0] ?? "";
-    
+
     await sendOtp(user.email, firstName, otp);
 
-    return res.status(200).json({ message: "If that email exists, a reset code has been sent" });
+    return res
+      .status(200)
+      .json({ message: "If that email exists, a reset code has been sent" });
   } catch (error) {
     console.log("forgetPassword error: ", error);
     return res.status(500).json({ message: "Error processing request" });
   }
 };
 
-
 export const forgetPassword2 = async (req: Request, res: Response) => {
   try {
-      const request = forgetPassword2Schema.safeParse(req.body);
+    const request = forgetPassword2Schema.safeParse(req.body);
 
-      if (!request.success) {
-          return res.status(400).json({ message: "Invalid request" });
-      }
+    if (!request.success) {
+      return res.status(400).json({ message: "Invalid request" });
+    }
 
-      const { email, otp } = request.data;
+    const { email, otp } = request.data;
 
-      const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email));
 
-      if (!user) {
-          return res.status(404).json({ message: "User not found" });
-      }
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
-      if (!user.otp) {
-          return res.status(400).json({ message: "No OTP found for this user" });
-      }
+    if (!user.otp) {
+      return res.status(400).json({ message: "No OTP found for this user" });
+    }
 
-      if (!user.expiresAt || new Date() > user.expiresAt) {
-            return res.status(400).json({ message: "OTP has expired" });
-      }
+    if (!user.expiresAt || new Date() > user.expiresAt) {
+      return res.status(400).json({ message: "OTP has expired" });
+    }
 
-      const isOtpValid = await verifyPassword(otp, user.otp);
+    const isOtpValid = await verifyPassword(otp, user.otp);
 
-      if (!isOtpValid) {
-          return res.status(400).json({ message: "Invalid OTP" });
-      }
+    if (!isOtpValid) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
 
-      return res.status(200).json({ message: "OTP verified successfully" });
+    return res.status(200).json({ message: "OTP verified successfully" });
   } catch (error) {
-    console.log("forgetPassword2 Error: ", error)
-    res.status(500).json({ message: "Error proccessing request at forgetPassword step 2" })
+    console.log("forgetPassword2 Error: ", error);
+    res
+      .status(500)
+      .json({ message: "Error proccessing request at forgetPassword step 2" });
   }
-}
+};
 
 export const resetPassword = async (req: Request, res: Response) => {
   try {
@@ -396,7 +411,10 @@ export const resetPassword = async (req: Request, res: Response) => {
 
     const { email, password, otp } = request.data;
 
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email));
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email));
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -417,18 +435,21 @@ export const resetPassword = async (req: Request, res: Response) => {
 
     const hashedPassword = await passwordHasher(password);
 
-    await db.update(usersTable).set({
-      password: hashedPassword,
-      otp: null,
-      expiresAt: null,
-      lastOtpSentAt: null,
-    }).where(eq(usersTable.id, user.id));
+    await db
+      .update(usersTable)
+      .set({
+        password: hashedPassword,
+        otp: null,
+        expiresAt: null,
+        lastOtpSentAt: null,
+      })
+      .where(eq(usersTable.id, user.id));
 
     return res.status(200).json({ message: "Password reset successfully" });
-    
   } catch (error) {
-    console.log("resetPassword Error: ", error)
-    res.status(500).json({ message: "Error proccessing request at resetPassword step" })
-    
+    console.log("resetPassword Error: ", error);
+    res
+      .status(500)
+      .json({ message: "Error proccessing request at resetPassword step" });
   }
-}
+};

@@ -38,6 +38,7 @@ import {
   Phone,
   UserRound,
   FolderOpen,
+  MoreHorizontal,
 } from "lucide-react";
 
 const REQUIRED_KEYS = [
@@ -695,23 +696,6 @@ const BellIcon = () => (
   </svg>
 );
 
-const MenuIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="3" y1="12" x2="21" y2="12" />
-    <line x1="3" y1="6" x2="21" y2="6" />
-    <line x1="3" y1="18" x2="21" y2="18" />
-  </svg>
-);
-
 const UploadIcon = () => (
   <svg
     width="18"
@@ -761,11 +745,13 @@ const CheckIcon = () => (
 );
 
 export default function MemberDashboard() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [activeNav, setActiveNav] = useState("overview");
   const [userData, setUserData] = useState(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [userDataError, setUserDataError] = useState("");
+  const isSidebarExpanded = sidebarHovered;
 
   useEffect(() => {
     let isMounted = true;
@@ -817,6 +803,21 @@ export default function MemberDashboard() {
     { id: "profile", label: "Profile", icon: <UserRound /> },
   ];
 
+  const primaryNavItems = navItems.filter((item) =>
+    ["overview", "dpf", "materials", "analytics"].includes(item.id),
+  );
+  const moreNavItems = navItems.filter(
+    (item) => !["overview", "dpf", "materials", "analytics"].includes(item.id),
+  );
+  const handleNavSelection = (id) => {
+    if (id === "dpf" && activeNav !== "dpf") {
+      setIsCheckingDpfStatus(true);
+      setSubmissionError("");
+    }
+    setActiveNav(id);
+    setMobileMoreOpen(false);
+  };
+
   const handleDpfSubmit = (e) => {
     e.preventDefault();
     if (!dpfTask.trim()) return;
@@ -849,14 +850,18 @@ export default function MemberDashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const [alreadyLoggedToday, setAlreadyLoggedToday] = useState(false);
-  const [isCheckingDpfStatus, setIsCheckingDpfStatus] = useState(false);
+  const [isCheckingDpfStatus, setIsCheckingDpfStatus] = useState(true);
+  const [dpfStatusError, setDpfStatusError] = useState("");
 
   useEffect(() => {
-    if (activeNav !== "dpf") return;
+    if (activeNav !== "dpf" && activeNav !== "overview") return;
 
     let isMounted = true;
 
     const checkDpfStatus = async () => {
+      setIsCheckingDpfStatus(true);
+      setDpfStatusError("");
+
       try {
         const status = await fetchTodayDpfStatus();
         if (isMounted) {
@@ -865,7 +870,7 @@ export default function MemberDashboard() {
         }
       } catch (error) {
         if (isMounted) {
-          setSubmissionError(
+          setDpfStatusError(
             error?.response?.data?.message ||
               "Unable to check today's DPF submission status.",
           );
@@ -976,7 +981,7 @@ export default function MemberDashboard() {
     setSubmissionError("");
     setSubmitted(false);
     setActiveNav("overview");
-    setSidebarOpen(false);
+    setMobileMoreOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -1109,14 +1114,7 @@ export default function MemberDashboard() {
     <div className="min-h-screen w-full bg-[#FFFFFF] text-[#050315] flex flex-col md:flex-row font-sans antialiased selection:bg-[#0a0a0a] selection:text-white">
       {/* ---------- Mobile Header ---------- */}
       <header className="md:hidden flex items-center justify-between px-4 py-3.5 bg-white border-b border-[#eaeaea] sticky top-0 z-30">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation menu"
-            className="p-1.5 rounded-lg text-[#737373] hover:text-[#0a0a0a] hover:bg-[#f5f5f5] transition-colors"
-          >
-            <MenuIcon />
-          </button>
+        <div className="min-w-0">
           <div>
             <p className="text-[#0a0a0a] font-bold text-sm tracking-tight">
               Locked In Circle
@@ -1126,34 +1124,34 @@ export default function MemberDashboard() {
             </p>
           </div>
         </div>
-        <div className="w-8 h-8 rounded-full bg-[#0a0a0a] text-white font-bold text-xs grid place-items-center shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleNavSelection("profile")}
+          aria-label="Open profile"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0a0a0a] text-xs font-bold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]"
+        >
           {initials}
-        </div>
+        </button>
       </header>
-
-      {/* ---------- Mobile Backdrop ---------- */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 bg-black/20 backdrop-blur-xs z-40 md:hidden"
-          />
-        )}
-      </AnimatePresence>
 
       {/* ---------- Sidebar Drawer / Navigation ---------- */}
       <aside
-        className={`fixed md:sticky top-0 h-screen w-[260px] bg-white border-r border-[#eaeaea] flex flex-col justify-between z-50 transition-transform duration-300 ease-in-out ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
-        }`}
+        onMouseEnter={() => setSidebarHovered(true)}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`hidden md:sticky md:top-0 md:flex md:h-screen shrink-0 ${
+          isSidebarExpanded ? "w-[260px]" : "w-[76px]"
+        } bg-white border-r border-[#eaeaea] flex-col justify-between transition-[width] duration-300 ease-in-out`}
       >
         <div>
           {/* Brand Logo Header */}
-          <div className="p-6 flex items-center justify-between">
-            <div>
+          <div
+            className={`flex items-center ${
+              isSidebarExpanded
+                ? "justify-between p-6"
+                : "justify-center px-2 py-6 md:px-0"
+            }`}
+          >
+            <div className={isSidebarExpanded ? "min-w-0" : "hidden"}>
               <h2 className="text-[#0a0a0a] font-extrabold text-lg tracking-tight">
                 Locked In Circle
               </h2>
@@ -1161,30 +1159,27 @@ export default function MemberDashboard() {
                 Members Portal
               </p>
             </div>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="md:hidden text-[#737373] hover:text-[#0a0a0a] p-1 text-lg font-bold"
-            >
-              &times;
-            </button>
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-4 space-y-1.5">
+          <nav
+            className={`space-y-1.5 ${
+              isSidebarExpanded ? "p-4" : "px-2 py-4"
+            }`}
+          >
             {navItems.map((item) => {
               const isActive = activeNav === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => {
-                    if (item.id === "dpf" && activeNav !== "dpf") {
-                      setIsCheckingDpfStatus(true);
-                      setSubmissionError("");
-                    }
-                    setActiveNav(item.id);
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-[14px] font-semibold transition-all duration-150 relative group ${
+                  onClick={() => handleNavSelection(item.id)}
+                  aria-label={item.label}
+                  title={!isSidebarExpanded ? item.label : undefined}
+                  className={`w-full flex items-center ${
+                    isSidebarExpanded
+                      ? "justify-between px-3.5"
+                      : "justify-center px-0"
+                  } py-3 rounded-xl text-[14px] font-semibold transition-all duration-150 relative group ${
                     isActive
                       ? "bg-[#0a0a0a] text-white shadow-md shadow-[#0a0a0a]/20"
                       : "text-[#737373] hover:text-[#0a0a0a] hover:bg-[#fafafa]"
@@ -1204,7 +1199,15 @@ export default function MemberDashboard() {
                     >
                       {item.icon}
                     </span>
-                    <span>{item.label}</span>
+                    <span
+                      className={
+                        isSidebarExpanded
+                          ? "whitespace-nowrap"
+                          : "sr-only"
+                      }
+                    >
+                      {item.label}
+                    </span>
                   </div>
 
                   {/* DPF Full Meaning Hover Indicator */}
@@ -1220,12 +1223,22 @@ export default function MemberDashboard() {
         </div>
 
         {/* User Profile Footer */}
-        <div className="p-4 border-t border-[#f0f0f0] m-3 rounded-2xl bg-[#fafafa]">
+        <div
+          className={`border-t border-[#f0f0f0] ${
+            isSidebarExpanded
+              ? "m-3 rounded-2xl bg-[#fafafa] p-4"
+              : "m-2 flex justify-center p-2"
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#0a0a0a] text-white font-bold text-xs grid place-items-center shrink-0 shadow-sm">
-              {initials}
+              {isSidebarExpanded ? initials : <UserRound className="h-4 w-4" />}
             </div>
-            <div className="overflow-hidden">
+            <div
+              className={`overflow-hidden ${
+                isSidebarExpanded ? "md:block" : "md:hidden"
+              }`}
+            >
               <p className="text-xs font-bold text-[#0a0a0a] truncate">
                 {displayName}
               </p>
@@ -1245,6 +1258,121 @@ export default function MemberDashboard() {
         </div>
       </aside>
 
+      {/* ---------- Mobile Bottom Navigation ---------- */}
+      <AnimatePresence>
+        {mobileMoreOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] md:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen(false)}
+              aria-label="Close more menu"
+              className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+            />
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mobile-more-title"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="absolute inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2
+                    id="mobile-more-title"
+                    className="text-base font-bold text-[#0a0a0a]"
+                  >
+                    More
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#737373]">
+                    More tools and account options
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMoreOpen(false)}
+                  aria-label="Close menu"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[#eaeaea] text-[#737373] transition hover:bg-[#f5f5f5] hover:text-[#0a0a0a]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {moreNavItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavSelection(item.id)}
+                    className={`flex min-h-14 items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
+                      activeNav === item.id
+                        ? "border-[#0a0a0a] bg-[#f5f5f5] text-[#0a0a0a]"
+                        : "border-[#eaeaea] text-[#525252] hover:bg-[#fafafa]"
+                    }`}
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f5f5] text-[#0a0a0a] [&>svg]:h-5 [&>svg]:w-5">
+                      {item.icon}
+                    </span>
+                    <span className="text-xs font-semibold">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <nav
+        aria-label="Primary navigation"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-[#eaeaea] bg-white/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur-xl md:hidden"
+      >
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
+          {primaryNavItems.map((item) => {
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavSelection(item.id)}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0a0a0a] ${
+                  isActive
+                    ? "bg-[#f5f5f5] text-[#0a0a0a]"
+                    : "text-[#737373] hover:bg-[#fafafa] hover:text-[#0a0a0a]"
+                }`}
+              >
+                <span className="grid h-5 w-5 place-items-center [&>svg]:h-5 [&>svg]:w-5">
+                  {item.icon}
+                </span>
+                <span className="max-w-full truncate text-[10px] font-semibold leading-4">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((open) => !open)}
+            aria-expanded={mobileMoreOpen}
+            aria-haspopup="dialog"
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0a0a0a] ${
+              mobileMoreOpen || moreNavItems.some((item) => item.id === activeNav)
+                ? "bg-[#f5f5f5] text-[#0a0a0a]"
+                : "text-[#737373] hover:bg-[#fafafa] hover:text-[#0a0a0a]"
+            }`}
+          >
+            <MoreHorizontal className="h-5 w-5" />
+            <span className="text-[10px] font-semibold leading-4">More</span>
+          </button>
+        </div>
+      </nav>
+
       {/* ---------- Main Content Area (Full Screen Flow) ---------- */}
       <main className="flex-1 min-w-0 flex flex-col min-h-screen bg-[#FAFAFA]">
         {/* Desktop Sticky Header */}
@@ -1255,7 +1383,9 @@ export default function MemberDashboard() {
                 ? "Daily Performance Form (DPF)"
                 : activeNav === "profile"
                   ? "Member Profile"
-                : `${activeNav} Dashboard`}
+                  : activeNav === "overview"
+                    ? "Member Overview"
+                    : `${activeNav} Dashboard`}
             </h1>
             <p className="text-xs text-[#737373] mt-0.5">
               Hello, {displayName}.
@@ -1291,7 +1421,7 @@ export default function MemberDashboard() {
         </header>
 
         {/* Dynamic Full Screen Content Container */}
-        <div className="flex-1 p-4 sm:p-8 space-y-6">
+        <div className="flex-1 space-y-6 p-4 pb-28 sm:p-8 sm:pb-28 md:pb-8">
           {userDataError && (
             <p
               role="alert"
@@ -1718,191 +1848,150 @@ export default function MemberDashboard() {
           ) : (
             /* ==================== OVERVIEW / DASHBOARD VIEW ==================== */
             <div className="space-y-6">
-              {/* Metric Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  {
-                    title: "Total Circle Members",
-                    value: "1,284",
-                    change: "+12.5%",
-                    positive: true,
-                  },
-                  {
-                    title: "DPF Submission Rate",
-                    value: "94.2%",
-                    change: "+4.1%",
-                    positive: true,
-                  },
-                  {
-                    title: "Active Projects",
-                    value: "24",
-                    change: "+2",
-                    positive: true,
-                  },
-                  {
-                    title: "System Uptime",
-                    value: "99.9%",
-                    change: "Optimal",
-                    positive: true,
-                  },
-                ].map((stat, idx) => (
-                  <motion.div
-                    key={idx}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className="bg-white p-5 rounded-2xl border border-[#eaeaea] shadow-xs"
-                  >
-                    <p className="text-xs font-semibold text-[#737373] uppercase tracking-wider">
-                      {stat.title}
+              <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-8">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#737373]">
+                  {todayFormatted()}
+                </p>
+                <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#0a0a0a]">
+                  Welcome back, {displayName.split(" ")[0]}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm text-[#737373]">
+                  Keep your learning momentum going. Check in on today&apos;s
+                  progress, continue your streak, or find a resource to study.
+                </p>
+                <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#525252]">
+                  <span>{userData?.department || "Department not set"}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{userData?.level || "Level not set"}</span>
+                </p>
+              </section>
+
+              {dpfStatusError && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {dpfStatusError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-[#737373]">
+                      Today&apos;s DPF check-in
                     </p>
-                    <div className="flex items-baseline justify-between mt-2">
-                      <h3 className="text-2xl font-extrabold text-[#0a0a0a] tracking-tight">
-                        {stat.value}
-                      </h3>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
-                        <TrendingUpIcon /> {stat.change}
-                      </span>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* Chart & Recent Activity Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Main Interactive Chart Section */}
-                <div className="lg:col-span-2 bg-white p-6 sm:p-7 rounded-3xl border border-[#eaeaea] shadow-xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-6">
-                    <div>
-                      <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">
-                        Performance Velocity & DPF Trends
-                      </h3>
-                      <p className="text-xs text-[#737373] mt-0.5">
-                        Weekly submission analytics across active departments
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 bg-[#f5f5f5] p-1 rounded-xl border border-[#eaeaea]">
-                      <button className="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-[#0a0a0a] shadow-xs">
-                        Weekly
-                      </button>
-                      <button className="px-3 py-1 rounded-lg text-xs font-medium text-[#737373] hover:text-[#0a0a0a]">
-                        Monthly
-                      </button>
-                    </div>
+                    <span className="rounded-xl bg-[#f5f5f5] p-2 text-[#0a0a0a]">
+                      {alreadyLoggedToday ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <PenLine className="h-4 w-4" />
+                      )}
+                    </span>
                   </div>
-
-                  {/* Clean SVG Bar Chart */}
-                  <div className="h-64 w-full flex items-end justify-between gap-2.5 pt-6 px-2 border-b border-[#f0f0f0]">
-                    {[45, 62, 38, 82, 68, 92, 78, 88, 96, 64, 89, 94].map(
-                      (height, i) => (
-                        <div
-                          key={i}
-                          className="flex-1 flex flex-col items-center gap-2 h-full justify-end group cursor-pointer"
-                        >
-                          <motion.div
-                            initial={{ height: 0 }}
-                            animate={{ height: `${height}%` }}
-                            transition={{
-                              duration: 0.6,
-                              delay: i * 0.04,
-                              ease: [0.22, 1, 0.36, 1],
-                            }}
-                            className="w-full bg-[#0a0a0a] rounded-t-lg group-hover:bg-[#333333] transition-colors relative"
-                          >
-                            <span className="absolute -top-7 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#0a0a0a] text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-md whitespace-nowrap">
-                              {height}%
-                            </span>
-                          </motion.div>
-                        </div>
-                      ),
-                    )}
-                  </div>
-
-                  <div className="flex justify-between items-center text-[11px] text-[#737373] pt-3 px-1 font-semibold uppercase tracking-wider">
-                    <span>Mon</span>
-                    <span>Tue</span>
-                    <span>Wed</span>
-                    <span>Thu</span>
-                    <span>Fri</span>
-                    <span>Sat</span>
-                    <span>Sun</span>
-                  </div>
-                </div>
-
-                {/* Live Activity Feed */}
-                <div className="bg-white p-6 sm:p-7 rounded-3xl border border-[#eaeaea] shadow-xs flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">
-                        Recent DPF Logs
-                      </h3>
-                      <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        ● Live
-                      </span>
-                    </div>
-
-                    <div className="space-y-3.5">
-                      {[
-                        {
-                          name: "Sarah Jenkins",
-                          dept: "Computer Science",
-                          time: "10m ago",
-                          score: "9.5",
-                        },
-                        {
-                          name: "Adekunle Adebayo",
-                          dept: "Software Eng.",
-                          time: "42m ago",
-                          score: "8.8",
-                        },
-                        {
-                          name: "Chidinma O.",
-                          dept: "Information Systems",
-                          time: "2h ago",
-                          score: "9.2",
-                        },
-                        {
-                          name: "Michael Okoye",
-                          dept: "Cybersecurity",
-                          time: "3h ago",
-                          score: "9.0",
-                        },
-                      ].map((activity, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between p-3 rounded-2xl bg-[#fafafa] border border-[#f0f0f0] hover:border-[#e0e0e0] transition-colors"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-[#e5e5e5] text-[#0a0a0a] font-bold text-xs grid place-items-center shrink-0">
-                              {activity.name.charAt(0)}
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold text-[#0a0a0a]">
-                                {activity.name}
-                              </p>
-                              <p className="text-[10px] text-[#737373]">
-                                {activity.dept}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-xs font-extrabold text-[#0a0a0a]">
-                              ⭐ {activity.score}
-                            </span>
-                            <p className="text-[10px] text-[#737373]">
-                              {activity.time}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <button className="w-full mt-6 py-2.5 rounded-xl border-[1.5px] border-[#e5e5e5] text-xs font-semibold text-[#0a0a0a] hover:bg-[#fafafa] transition-colors">
-                    View All Submissions
+                  <p className="mt-4 text-xl font-extrabold tracking-tight text-[#0a0a0a]">
+                    {isCheckingDpfStatus
+                      ? "Checking status..."
+                      : dpfStatusError
+                        ? "Unavailable"
+                      : alreadyLoggedToday
+                        ? "Completed"
+                        : "Not submitted"}
+                  </p>
+                  <p className="mt-1 text-xs text-[#737373]">
+                    {dpfStatusError
+                      ? "Your check-in status could not be loaded."
+                      : alreadyLoggedToday
+                        ? "You have recorded today's progress."
+                        : "A short reflection helps you track your learning."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav("dpf")}
+                    className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#0a0a0a] hover:underline"
+                  >
+                    {dpfStatusError
+                      ? "Open DPF"
+                      : alreadyLoggedToday
+                        ? "Review DPF"
+                        : "Complete today's DPF"}
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
+
+                <div className="rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-[#737373]">
+                      Current study streak
+                    </p>
+                    <span className="rounded-xl bg-[#f5f5f5] p-2 text-[#0a0a0a]">
+                      <Flame className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <p className="mt-4 text-xl font-extrabold tracking-tight text-[#0a0a0a]">
+                    {isCheckingDpfStatus
+                      ? "Checking..."
+                      : dpfStatusError
+                        ? "Unavailable"
+                      : `${streak ?? 0} ${streak === 1 ? "day" : "days"}`}
+                  </p>
+                  <p className="mt-1 text-xs text-[#737373]">
+                    Log daily to keep building consistency.
+                  </p>
+                </div>
               </div>
+
+              <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-7">
+                <div className="mb-5">
+                  <h3 className="text-base font-bold tracking-tight text-[#0a0a0a]">
+                    Quick actions
+                  </h3>
+                  <p className="mt-1 text-xs text-[#737373]">
+                    Jump back into your study tools.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      label: "Open Library",
+                      description: "Browse study materials",
+                      icon: <FolderOpen className="h-4 w-4" />,
+                      destination: "materials",
+                    },
+                    {
+                      label: "View Analytics",
+                      description: "Review your learning trends",
+                      icon: <TrendingUpIcon />,
+                      destination: "analytics",
+                    },
+                    {
+                      label: "Upload Material",
+                      description: "Add a resource to your library",
+                      icon: <BookOpen className="h-4 w-4" />,
+                      destination: "upload materials",
+                    },
+                  ].map((action) => (
+                    <button
+                      key={action.destination}
+                      type="button"
+                      onClick={() => setActiveNav(action.destination)}
+                      className="flex items-start gap-3 rounded-2xl border border-[#eaeaea] bg-[#fafafa] p-4 text-left transition-colors hover:border-[#a3a3a3] hover:bg-white"
+                    >
+                      <span className="rounded-xl border border-[#e5e5e5] bg-white p-2 text-[#0a0a0a]">
+                        {action.icon}
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold text-[#0a0a0a]">
+                          {action.label}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-[#737373]">
+                          {action.description}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </div>
           )}
         </div>

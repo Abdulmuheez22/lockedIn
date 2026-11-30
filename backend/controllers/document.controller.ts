@@ -7,8 +7,10 @@ import { desc, eq } from 'drizzle-orm';
 
 export const uploadDocument = async (req: Request, res: Response) => {
   try {
-    if (!req.user) {
-      return res.status(401).json({ message: 'Unauthorized' });
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: 'Authentication required' });
     }
 
     if (!req.file) {
@@ -26,7 +28,6 @@ export const uploadDocument = async (req: Request, res: Response) => {
     }
 
     //  const saved = {
-    //    uploaderId: req.user.id,
     //    url: result.secure_url,
     //    publicId: result.public_id,
     //    resourceType: result.resource_type,
@@ -41,7 +42,7 @@ export const uploadDocument = async (req: Request, res: Response) => {
     //  console.log('Document saved:', saved);
 
     const [saved] = await db.insert(documents).values({
-      uploaderId: req.user.id,
+      uploaderId: userId,
       url: result.secure_url,
       publicId: result.public_id,
       resourceType: result.resource_type,
@@ -59,8 +60,10 @@ export const uploadDocument = async (req: Request, res: Response) => {
 };
 
 export const fetchMaterials = async (req: Request, res: Response) => {
-  if (!req.user) {
-    return res.status(401).json({ message: 'Unauthorized' });
+  const userId = req.userId;
+
+  if (!userId) {
+    return res.status(401).json({ message: 'Authentication required' });
   }
 
   try {

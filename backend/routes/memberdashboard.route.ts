@@ -1,5 +1,5 @@
 import { Router} from "express";
-import { verifyJWT } from "../middleware/auth.middleware.js";
+import { verifyJWT } from "../middleware/verifyJWT.middleware.js";
 import { fetchUserData } from "../controllers/memberdashboard.controller.js";
 
 const memberDashboardRouter = Router();

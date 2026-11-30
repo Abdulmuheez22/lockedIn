@@ -5,10 +5,10 @@ import { eq } from "drizzle-orm";
 
 export const fetchUserData = async (req: Request, res: Response) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized " });
+      return res.status(401).json({ message: "Authentication required" });
     }
 
     const [user] = await db
