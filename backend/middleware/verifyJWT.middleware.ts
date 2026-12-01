@@ -18,8 +18,10 @@ export const verifyJWT = async (
   const accessToken = req.cookies.accessToken;
 
   if (!accessToken) {
-    console.log("verifyJWT middleWare Error: Token Not found");
-    return res.status(401).json({ message: "Token Not Found" });
+    return res.status(401).json({
+      code: "ACCESS_TOKEN_MISSING",
+      message: "Access token not found",
+    });
   }
 
   try {

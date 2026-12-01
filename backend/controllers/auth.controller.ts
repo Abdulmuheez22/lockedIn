@@ -1,4 +1,4 @@
-import type { CookieOptions, Request, Response } from "express";
+import type { Request, Response } from "express";
 import {
   signUpSchema,
   otpSchema,
@@ -10,12 +10,22 @@ import {
 } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
 import { usersTable } from "../src/db/schema.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import jwt from "jsonwebtoken";
 import { hashToken, passwordHasher, verifyPassword } from "../utils/bcrpt.js";
 import { generateOtp } from "../utils/otp.js";
 import { sendOtp } from "../utils/emailService.js";
-import { signAccessJWT, signRefreshJWT } from "../utils/token.js";
-import { accessTokenCookies, refreshTokenCookies } from "../utils/cookies.js";
+import {
+  signAccessJWT,
+  signRefreshJWT,
+  verifyRefreshToken,
+} from "../utils/token.js";
+import {
+  accessTokenCookies,
+  clearAccessCookie,
+  clearRefreshCookie,
+  refreshTokenCookies,
+} from "../utils/cookies.js";
 
 export const signUp = async (req: Request, res: Response) => {
   try {
@@ -95,7 +105,7 @@ export const otpVerification = async (req: Request, res: Response) => {
     const validatedRequest = otpSchema.safeParse(req.body);
 
     if (!validatedRequest.success) {
-      console.log("otp zod error: ", validatedRequest.error);
+      console.log("Invalid OTP verification request");
       return res.status(400).json({ message: "Bad request" });
     }
 
@@ -166,11 +176,11 @@ export const otpVerification = async (req: Request, res: Response) => {
 
     return res
       .status(200)
-      .cookie("accessToken", accessToken, accessTokenCookies as CookieOptions)
+      .cookie("accessToken", accessToken, accessTokenCookies)
       .cookie(
         "refreshToken",
         refreshToken,
-        refreshTokenCookies as CookieOptions,
+        refreshTokenCookies,
       )
       .json({
         message: "Email verified successfully",
@@ -188,7 +198,7 @@ export const signIn = async (req: Request, res: Response) => {
     const request = signInSchema.safeParse(req.body);
 
     if (!request.success) {
-      console.log("signIn zod error: ", request.error);
+      console.log("Invalid sign-in request");
       return res.status(400).json({ message: "Bad request" });
     }
 
@@ -227,11 +237,11 @@ export const signIn = async (req: Request, res: Response) => {
 
     return res
       .status(200)
-      .cookie("accessToken", accessToken, accessTokenCookies as CookieOptions)
+      .cookie("accessToken", accessToken, accessTokenCookies)
       .cookie(
         "refreshToken",
         refreshToken,
-        refreshTokenCookies as CookieOptions,
+        refreshTokenCookies,
       )
       .json({
         user: { id: user.id, email: user.email },
@@ -405,7 +415,7 @@ export const resetPassword = async (req: Request, res: Response) => {
     const request = resetPasswordSchema.safeParse(req.body);
 
     if (!request.success) {
-      console.log("resetPassword zod error: ", request.error);
+      console.log("Invalid password reset request");
       return res.status(400).json({ message: "Invalid request" });
     }
 
@@ -451,5 +461,95 @@ export const resetPassword = async (req: Request, res: Response) => {
     res
       .status(500)
       .json({ message: "Error proccessing request at resetPassword step" });
+  }
+};
+
+export const refreshToken = async (req: Request, res: Response) => {
+  try {
+    const refreshToken = req.cookies.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(401).json({ message: "Refresh token not found" });
+    }
+
+    const checkRefreshToken = verifyRefreshToken(refreshToken);
+
+    if (!checkRefreshToken) {
+      return res.status(401).json({ message: "Invalid Refresh token" });
+    }
+
+    const userId = checkRefreshToken;
+
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(
+        and(
+          eq(usersTable.id, userId),
+          eq(usersTable.refreshToken, hashToken(refreshToken)),
+        ),
+      );
+
+    if (!user) {
+      return res.status(401).json({ message: "Invalid Refresh token" });
+    }
+
+    const newAccessToken = signAccessJWT(user.id);
+    const newRefreshToken = signRefreshJWT(user.id);
+
+    await db
+      .update(usersTable)
+      .set({ refreshToken: hashToken(newRefreshToken) })
+      .where(eq(usersTable.id, user.id));
+
+    return res
+      .status(200)
+      .cookie(
+        "accessToken",
+        newAccessToken,
+        accessTokenCookies,
+      )
+      .cookie(
+        "refreshToken",
+        newRefreshToken,
+        refreshTokenCookies,
+      )
+      .json({
+        message: "Token refreshed successfully",
+        accessToken: newAccessToken,
+      });
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({
+        code: "INVALID_REFRESH_TOKEN",
+        message: "Invalid or expired refresh token",
+      });
+    }
+
+    console.log("refreshToken Error: ", error);
+    return res.status(500).json({ message: "Error Refreshing token" });
+  }
+};
+
+export const signOut = async (req: Request, res: Response) => {
+  try {
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    await db
+      .update(usersTable)
+      .set({ refreshToken: null })
+      .where(eq(usersTable.id, userId));
+
+    return res
+      .status(200)
+      .clearCookie("accessToken", clearAccessCookie)
+      .clearCookie("refreshToken", clearRefreshCookie)
+      .json({ message: "Signed out successfully" });
+  } catch (error) {
+    console.log("signOut Error: ", error);
+    return res.status(500).json({ message: "Error signing out" });
   }
 };
