@@ -1,6 +1,9 @@
 import axios from "axios";
+import.meta.env.VITE_BACKEND_URL;
+
+const ProdBackendUrl = import.meta.env.VITE_BACKEND_URL;
 const api = axios.create({
-  baseURL: "http://localhost:4444/api",
+  baseURL: ProdBackendUrl || "http://localhost:4444/api",
   timeout: 10000,
   withCredentials: true,
   headers: {
