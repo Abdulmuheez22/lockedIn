@@ -48,9 +48,9 @@ export default function NotFoundPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.4 }}
           >
-            <span className="text-[10px] font-bold text-[#737373] uppercase tracking-[0.2em] bg-[#fafafa] px-3 py-1 rounded-full border border-[#f0f0f0]">
+            {/* <span className="text-[10px] font-bold text-[#737373] uppercase tracking-[0.2em] bg-[#fafafa] px-3 py-1 rounded-full border border-[#f0f0f0]">
               Page Not Found
-            </span>
+            </span> */}
             
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0a0a0a] tracking-tight mt-4">
               Lost in the circle
