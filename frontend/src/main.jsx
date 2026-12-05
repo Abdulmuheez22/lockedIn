@@ -15,6 +15,17 @@ import NotFoundPage from "./components/NotFoundPage.jsx";
 
 
 
+setTimeout(() => {
+  console.log(
+    "%cStop!",
+    "color: red; font-size: 48px; font-weight: bold; -webkit-text-stroke: 1px black;"
+  );
+  console.log(
+    "%cThis console is not appropriate for you to use, please close it.",
+    "font-size: 12px;"
+  );
+}, 5000);
+
 const queryClient = new QueryClient();
 
 const router = createBrowserRouter([
@@ -43,3 +54,6 @@ createRoot(document.getElementById("root")).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+
+
