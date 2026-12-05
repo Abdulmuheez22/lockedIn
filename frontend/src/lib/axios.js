@@ -4,7 +4,7 @@ import.meta.env.VITE_BACKEND_URL;
 const ProdBackendUrl = import.meta.env.VITE_BACKEND_URL;
 const api = axios.create({
   baseURL: ProdBackendUrl || "http://localhost:4444/api",
-  timeout: 90000,
+  // timeout: 90000,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
