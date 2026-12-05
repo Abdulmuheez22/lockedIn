@@ -26,11 +26,11 @@ export default function NotFoundPage() {
               className="absolute inset-0 rounded-3xl border-[1.5px] border-[#0a0a0a]/15"
             />
             
-            <motion.div
+            {/* <motion.div
               animate={{ rotate: 360 }}
               transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
               className="absolute inset-2 rounded-2xl border-[2px] border-dashed border-[#0a0a0a]/20"
-            />
+            /> */}
 
             <motion.div
               initial={{ scale: 0.8, opacity: 0 }}
