@@ -452,6 +452,7 @@ export const resetPassword = async (req: Request, res: Response) => {
         otp: null,
         expiresAt: null,
         lastOtpSentAt: null,
+        refreshToken: null,
       })
       .where(eq(usersTable.id, user.id));
 

@@ -12,6 +12,7 @@ import ForgotPassword from "./components/ForgotPassword.jsx";
 import Dashboard from "./components/Dashboard.jsx";
 import PulseLoader from "./components/PulseLoader.jsx";
 import NotFoundPage from "./components/NotFoundPage.jsx";
+import AdminDashboard from "./components/dashboards/AdminDashboard.jsx";
 
 
 
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
       { path: "OtpVerification", element: <OtpVerification /> },
       { path: "otp-verification", element: <OtpVerification /> },
       { path: "dashboard", element: <Dashboard /> },
+      { path: "adminDashboard", element: <AdminDashboard /> },
       { path: "loading", element: <PulseLoader /> },
       { path: "*", element: <NotFoundPage /> },
     ],
