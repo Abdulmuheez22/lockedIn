@@ -2,7 +2,7 @@ import axios from "axios";
 
 const ProdBackendUrl = import.meta.env.VITE_BACKEND_URL;
 const api = axios.create({
-  baseURL: "http://localhost:4444/api" || ProdBackendUrl,
+  baseURL: import.meta.env.PROD ? ProdBackendUrl : "http://localhost:4444/api",
   timeout: 90000,
   withCredentials: true,
   headers: {
@@ -10,7 +10,9 @@ const api = axios.create({
   },
 });
 
-api.interceptors.response.use( (res) => res, async (error) => {
+api.interceptors.response.use(
+  (res) => res,
+  async (error) => {
     const original = error.config;
     const tokenError = ["TOKEN_EXPIRED", "ACCESS_TOKEN_MISSING"].includes(
       error.response?.data?.code,
