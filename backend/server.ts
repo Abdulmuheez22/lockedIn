@@ -7,6 +7,7 @@ import endpointlogger from "./middleware/endpointlogger.js";
 import dpfRouter from "./routes/dpf.route.js";
 import memberDashboardRouter from "./routes/memberdashboard.route.js";
 import documentRouter from "./routes/document.route.js";
+import tutorialRouter from "./routes/tutorial.route.js";
 
 const app = express();
 
@@ -20,12 +21,20 @@ app.use(
     credentials: true,
   })
 );app.use(express.json())
+
 app.use(cookieParser())
+
 app.use(endpointlogger)
+
 app.use("/api/auth", auth)
+
 app.use("/api/dpf", dpfRouter)
+
 app.use("/api/dashboard/member", memberDashboardRouter)
+
 app.use("/api/document", documentRouter)
+
+app.use("/api/tutorials", tutorialRouter)
 
 
 const port = env.port;

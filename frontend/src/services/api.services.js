@@ -19,6 +19,11 @@ export const signIn = async (data) => {
   return res.data;
 };
 
+export const signOut = async () => {
+  const res = await api.post("/auth/signOut");
+  return res.data;
+};
+
 export const resendOtp = async (data) => {
   const res = await api.post("/auth/resendOtp", data);
   return res.data;
@@ -68,5 +73,30 @@ export const uploadDocument = async (formData) => {
 
 export const fetchMaterials = async () => {
   const res = await api.get("/document/materials");
+  return res.data;
+};
+
+export const deleteMaterial = async (id) => {
+  const res = await api.delete(`/document/materials/${id}`);
+  return res.data;
+};
+
+export const fetchTutorials = async () => {
+    const res = await api.get("/tutorials/fetchTutorial");
+  return res.data;
+};
+
+export const createTutorial = async (data) => {
+  const res = await api.post("/tutorials/createTutorial", data);
+  return res.data;
+};
+
+export const updateTutorial = async (id, data) => {
+  const res = await api.patch(`/tutorials/updateTutorial/${id}`, data);
+  return res.data;
+};
+
+export const removeTutorial = async (id) => {
+  const res = await api.delete(`/tutorials/deleteTutorial/${id}`);
   return res.data;
 };

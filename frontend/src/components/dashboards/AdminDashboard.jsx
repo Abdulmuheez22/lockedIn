@@ -7,6 +7,7 @@ import {
   Bell,
   CheckCircle2,
   ChevronRight,
+  ExternalLink,
   FileText,
   FolderOpen,
   GraduationCap,
@@ -16,6 +17,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -29,11 +31,17 @@ import {
   Phone,
 } from "lucide-react";
 import {
+  createTutorial,
+  deleteMaterial,
   dpfRegistration,
+  fetchTodayDpfStatus,
+  fetchTutorials,
   fetchMaterials,
   fetchUserData,
+  removeTutorial,
+  signOut,
+  updateTutorial,
 } from "../../services/api.services.js";
-import api from "../../lib/axios.js";
 import DocumentUpload from "./DocumentUpload.jsx";
 
 const STUDY_METHODS = [
@@ -104,7 +112,13 @@ const EMPTY_DPF_FORM = {
   whatToImprove: "",
   nextDayPlan: "",
 };
-
+const EMPTY_TUTORIAL_FORM = {
+  title: "",
+  description: "",
+  url: "",
+  date: "",
+  time: "",
+};
 const formatDuration = (minutes = 0) => {
   const total = Math.round(minutes);
   const hours = Math.floor(total / 60);
@@ -112,6 +126,27 @@ const formatDuration = (minutes = 0) => {
   if (hours && remainder) return `${hours}h ${remainder}m`;
   if (hours) return `${hours}h`;
   return `${remainder}m`;
+};
+
+const getDpfProgress = (form) => {
+  const requiredValues = [
+    Number(form.studyMinutes) >= 1 && Number(form.studyMinutes) <= 1440,
+    form.coursesStudied.length > 0,
+    form.studyMethods.length > 0,
+    form.studyTechniques.length > 0,
+    Boolean(form.focusLevel),
+    Boolean(form.emotionalState),
+    Boolean(form.understanding),
+    Boolean(form.challengeFaced),
+    Boolean(form.whatWentWell.trim()),
+    Boolean(form.whatToImprove.trim()),
+  ];
+  const completed = requiredValues.filter(Boolean).length;
+  return {
+    completed,
+    total: requiredValues.length,
+    percentage: Math.round((completed / requiredValues.length) * 100),
+  };
 };
 
 const formatDate = (value) => {
@@ -241,7 +276,13 @@ function ConfirmDialog({ title, children, onClose, footer }) {
   );
 }
 
-function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
+function DpfSubmissionForm({
+  onSubmit,
+  submitting,
+  error,
+  form,
+  setForm,
+}) {
   const [topicInput, setTopicInput] = useState("");
   const update = (key, value) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -267,28 +308,21 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
   const labelClass = "text-xs font-semibold text-[#404040]";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
-      <p className="rounded-xl border border-[#eaeaea] bg-[#fafafa]/70 p-3 text-xs leading-5 text-[#404040]">
-        This uses the same DPF fields and existing submission endpoint as the
-        member dashboard. It submits for the signed-in account.
-      </p>
-      <section>
-        <p className={labelClass}>Study time</p>
-        <p className="mt-1 text-[11px] text-[#737373]">
+    <form onSubmit={onSubmit} className="space-y-4 sm:space-y-5">
+      <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+        <p className="text-sm font-bold text-[#0a0a0a]">Study time</p>
+        <p className="mt-1 text-xs text-[#737373]">
           Total focused minutes logged today
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           {[
-            [30, "30min"],
-            [45, "45min"],
-            [60, "1hr"],
-            [120, "2hr"],
-            [180, "3hr"],
-            [240, "4hr"],
-            [300, "5hr"],
-            [360, "6hr"],
-            [420, "7hr"],
-            [480, "8hr"],
+            [45, "Under 1 hour"],
+            [120, "2 hours"],
+            [180, "3 hours"],
+            [240, "4 hours"],
+            [300, "5 hours"],
+            [360, "6 hours"],
+            [420, "Over 6 hours"],
           ].map(([minutes, label]) => {
             const selected = Number(form.studyMinutes) === minutes;
             return (
@@ -308,9 +342,21 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
             );
           })}
         </div>
+        {/* <label className={`${labelClass} mt-4 block max-w-xs`}>
+          Or enter exact minutes
+          <input
+            type="number"
+            min="1"
+            max="1440"
+            value={form.studyMinutes}
+            onChange={(event) => update("studyMinutes", event.target.value)}
+            className={selectClass}
+            placeholder="e.g. 75"
+          />
+        </label> */}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
         <div>
           <p className={labelClass}>Courses / topics studied *</p>
           <p className="mt-1 text-[11px] text-[#737373]">
@@ -351,8 +397,9 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
           <button
             type="button"
             onClick={addTopic}
-            className="shrink-0 rounded-xl border border-[#e5e5e5] px-3 text-xs font-semibold text-[#404040] hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-2 text-xs font-semibold text-white transition hover:bg-[#262626] h-10 m-auto"
           >
+            <Plus className="h-3.5 w-3.5" />
             Add topic
           </button>
         </div>
@@ -362,8 +409,13 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
         ["studyMethods", "Study methods", STUDY_METHODS],
         ["studyTechniques", "Study techniques", STUDY_TECHNIQUES],
       ].map(([key, title, options]) => (
-        <fieldset key={key}>
-          <legend className={`${labelClass} mb-2`}>{title}</legend>
+        <fieldset
+          key={key}
+          className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6"
+        >
+          <legend className="px-1 text-sm font-bold text-[#0a0a0a]">
+            {title}
+          </legend>
           <div className="flex flex-wrap gap-2">
             {options.map((option) => {
               const active = form[key].includes(option);
@@ -373,7 +425,7 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
                   key={option}
                   onClick={() => toggleOption(key, option)}
                   aria-pressed={active}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                     active
                       ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
                       : "border-[#e5e5e5] bg-white text-[#525252] hover:border-[#a3a3a3]"
@@ -387,85 +439,109 @@ function DpfSubmissionForm({ onSubmit, submitting, error, form, setForm }) {
         </fieldset>
       ))}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {[
-          ["focusLevel", "Focus level", FOCUS_LEVELS],
-          ["emotionalState", "Emotional state", EMOTIONAL_STATES],
-          ["understanding", "Understanding", UNDERSTANDING_LEVELS],
-          ["challengeFaced", "Main challenge", CHALLENGES],
-        ].map(([key, title, options]) => (
-          <label key={key} className={labelClass}>
-            {title}
-            <select
+      <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+        <h3 className="text-sm font-bold text-[#0a0a0a]">How did it feel?</h3>
+        <p className="mt-1 text-xs text-[#737373]">
+          Check in on your mindset and what challenged you.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {[
+            ["focusLevel", "Focus level", FOCUS_LEVELS],
+            ["emotionalState", "Emotional state", EMOTIONAL_STATES],
+            ["understanding", "Understanding", UNDERSTANDING_LEVELS],
+            ["challengeFaced", "Main challenge", CHALLENGES],
+          ].map(([key, title, options]) => (
+            <label key={key} className={labelClass}>
+              {title}
+              <select
+                required
+                value={form[key]}
+                onChange={(event) => update(key, event.target.value)}
+                className={selectClass}
+              >
+                <option value="">Select one</option>
+                {options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+        <div>
+          <h3 className="text-sm font-bold text-[#0a0a0a]">Reflect and reset</h3>
+          <p className="mt-1 text-xs text-[#737373]">
+            Notice your wins, then choose one thing to carry forward.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>
+            What went well?
+            <textarea
               required
-              value={form[key]}
-              onChange={(event) => update(key, event.target.value)}
-              className={selectClass}
-            >
-              <option value="">Select one</option>
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
+              maxLength={5000}
+              value={form.whatWentWell}
+              onChange={(event) => update("whatWentWell", event.target.value)}
+              className={`${selectClass} min-h-28 resize-y`}
+              placeholder="Reflect on a positive part of your study session"
+            />
           </label>
-        ))}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          What went well?
+          <label className={labelClass}>
+            What will you improve?
+            <textarea
+              required
+              maxLength={5000}
+              value={form.whatToImprove}
+              onChange={(event) => update("whatToImprove", event.target.value)}
+              className={`${selectClass} min-h-28 resize-y`}
+              placeholder="Note one area to improve"
+            />
+          </label>
+        </div>
+        <label className={`${labelClass} block`}>
+          Plan for tomorrow{" "}
+          <span className="font-normal text-[#a3a3a3]">(optional)</span>
           <textarea
-            required
             maxLength={5000}
-            value={form.whatWentWell}
-            onChange={(event) => update("whatWentWell", event.target.value)}
+            value={form.nextDayPlan}
+            onChange={(event) => update("nextDayPlan", event.target.value)}
             className={`${selectClass} min-h-24 resize-y`}
-            placeholder="Reflect on a positive part of your study session"
+            placeholder="What will you focus on next?"
           />
         </label>
-        <label className={labelClass}>
-          What will you improve?
-          <textarea
-            required
-            maxLength={5000}
-            value={form.whatToImprove}
-            onChange={(event) => update("whatToImprove", event.target.value)}
-            className={`${selectClass} min-h-24 resize-y`}
-            placeholder="Note one area to improve"
-          />
-        </label>
-      </div>
-
-      <label className={`${labelClass} block`}>
-        Plan for tomorrow <span className="font-normal text-[#a3a3a3]">(optional)</span>
-        <textarea
-          maxLength={5000}
-          value={form.nextDayPlan}
-          onChange={(event) => update("nextDayPlan", event.target.value)}
-          className={`${selectClass} min-h-20 resize-y`}
-          placeholder="What will you focus on next?"
-        />
-      </label>
+      </section>
 
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={submitting || !form.studyMethods.length || !form.studyTechniques.length}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-      >
-        {submitting ? (
-          <LoaderCircle className="h-4 w-4 animate-spin" />
-        ) : (
-          <CheckCircle2 className="h-4 w-4" />
-        )}
-        Review and submit DPF
-      </button>
+      <div className="rounded-2xl bg-[#0a0a0a] p-5 text-white shadow-lg sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-bold">Ready to close out today?</p>
+            <p className="mt-1 text-xs text-white/65">
+              Take a final look at your reflection before saving it.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0a0a0a] transition hover:bg-[#f0f0f0] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            Review and submit DPF
+          </button>
+        </div>
+      </div>
     </form>
   );
 }
@@ -481,17 +557,45 @@ export default function AdminDashboard() {
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingMaterial, setDeletingMaterial] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [dpfModalOpen, setDpfModalOpen] = useState(false);
   const [confirmDpf, setConfirmDpf] = useState(false);
   const [dpfForm, setDpfForm] = useState(EMPTY_DPF_FORM);
   const [dpfError, setDpfError] = useState("");
   const [dpfSubmitting, setDpfSubmitting] = useState(false);
+  const [dpfStatus, setDpfStatus] = useState(null);
+  const [dpfStatusLoading, setDpfStatusLoading] = useState(true);
+  const [dpfStatusError, setDpfStatusError] = useState("");
+  const [dpfStatusReloadKey, setDpfStatusReloadKey] = useState(0);
+  const [tutorials, setTutorials] = useState([]);
+  const [tutorialLoading, setTutorialLoading] = useState(true);
+  const [tutorialLoadError, setTutorialLoadError] = useState("");
+  const [tutorialReloadKey, setTutorialReloadKey] = useState(0);
+  const [tutorialEditorOpen, setTutorialEditorOpen] = useState(false);
+  const [editingTutorial, setEditingTutorial] = useState(null);
+  const [tutorialForm, setTutorialForm] = useState(EMPTY_TUTORIAL_FORM);
+  const [tutorialFormError, setTutorialFormError] = useState("");
+  const [tutorialToDelete, setTutorialToDelete] = useState(null);
+  const [tutorialSaving, setTutorialSaving] = useState(false);
+  const [tutorialDeleting, setTutorialDeleting] = useState(false);
+  const [tutorialDeleteError, setTutorialDeleteError] = useState("");
   const [signOutError, setSignOutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const refreshData = () => {
     setLoading(true);
     setLoadError("");
     setReloadKey((key) => key + 1);
+  };
+  const refreshDpfStatus = () => {
+    setDpfStatusError("");
+    setDpfStatusLoading(true);
+    setDpfStatusReloadKey((key) => key + 1);
+  };
+  const handleTabChange = (tab) => {
+    if (tab === "dpf") refreshDpfStatus();
+    setActiveTab(tab);
   };
 
   useEffect(() => {
@@ -535,18 +639,178 @@ export default function AdminDashboard() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let active = true;
+
+    fetchTodayDpfStatus()
+      .then((status) => {
+        if (typeof status?.logged !== "boolean") {
+          throw new Error("The DPF status response was invalid.");
+        }
+        if (active) setDpfStatus(status);
+      })
+      .catch((error) => {
+        if (active) {
+          setDpfStatusError(
+            error?.response?.data?.message ||
+              error?.message ||
+              "Unable to check today's DPF status.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setDpfStatusLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [dpfStatusReloadKey]);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchTutorials()
+      .then((result) => {
+        if (!Array.isArray(result)) {
+          throw new Error("The tutorials response was not a list.");
+        }
+        if (active) setTutorials(result);
+      })
+      .catch((error) => {
+        if (active) {
+          setTutorialLoadError(
+            error?.response?.data?.message ||
+              error?.message ||
+              "Unable to load tutorials.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setTutorialLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [tutorialReloadKey]);
+
   const filteredMaterials = materials.filter((material) =>
     material.originalName?.toLowerCase().includes(search.toLowerCase()),
   );
+  const openTutorialEditor = (tutorial = null) => {
+    setEditingTutorial(tutorial);
+    setTutorialForm(
+      tutorial
+        ? {
+            title: tutorial.title,
+            description: tutorial.description,
+            url: tutorial.url,
+            date: tutorial.date ?? "",
+            time: tutorial.time ?? "",
+          }
+        : EMPTY_TUTORIAL_FORM,
+    );
+    setTutorialFormError("");
+    setTutorialEditorOpen(true);
+  };
+  const saveTutorial = async (event) => {
+    event.preventDefault();
+    if (!tutorialForm.title.trim()) {
+      setTutorialFormError("Enter a title for this tutorial.");
+      return;
+    }
+
+    setTutorialFormError("");
+    const tutorialData = {
+      title: tutorialForm.title.trim(),
+      description: tutorialForm.description.trim(),
+      url: tutorialForm.url.trim(),
+      date: tutorialForm.date,
+      time: tutorialForm.time,
+    };
+
+    setTutorialSaving(true);
+    try {
+      const savedTutorial = editingTutorial
+        ? await updateTutorial(editingTutorial.id, tutorialData)
+        : await createTutorial(tutorialData);
+      setTutorials((current) => {
+        const updatedTutorials = editingTutorial
+          ? current.map((tutorial) =>
+              tutorial.id === editingTutorial.id ? savedTutorial : tutorial,
+            )
+          : [...current, savedTutorial];
+        return updatedTutorials.sort((first, second) =>
+          `${first.date}T${first.time}`.localeCompare(
+            `${second.date}T${second.time}`,
+          ),
+        );
+      });
+      setTutorialEditorOpen(false);
+    } catch (error) {
+      setTutorialFormError(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Unable to save tutorial. Please try again.",
+      );
+    } finally {
+      setTutorialSaving(false);
+    }
+  };
+  const deleteTutorial = async () => {
+    if (!tutorialToDelete) return;
+
+    setTutorialDeleting(true);
+    setTutorialDeleteError("");
+    try {
+      await removeTutorial(tutorialToDelete.id);
+      setTutorials((current) =>
+        current.filter((tutorial) => tutorial.id !== tutorialToDelete.id),
+      );
+      setTutorialToDelete(null);
+    } catch (error) {
+      setTutorialDeleteError(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Unable to delete tutorial. Please try again.",
+      );
+    } finally {
+      setTutorialDeleting(false);
+    }
+  };
+  const handleDeleteMaterial = async () => {
+    if (!deleteTarget) return;
+
+    setDeletingMaterial(true);
+    setDeleteError("");
+    try {
+      await deleteMaterial(deleteTarget.id);
+      setMaterials((current) =>
+        current.filter((material) => material.id !== deleteTarget.id),
+      );
+      setDeleteTarget(null);
+    } catch (error) {
+      setDeleteError(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Unable to delete material. Please try again.",
+      );
+    } finally {
+      setDeletingMaterial(false);
+    }
+  };
   const initials =
     (user?.fullname || "Admin")
       .split(/\s+/)
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
       .join("") || "AD";
+  const dpfProgress = getDpfProgress(dpfForm);
 
   const handleDpfReview = (event) => {
     event.preventDefault();
+    if (dpfStatusLoading || dpfStatusError || dpfStatus?.logged) return;
     if (
       Number(dpfForm.studyMinutes) < 1 ||
       Number(dpfForm.studyMinutes) > 1440 ||
@@ -562,9 +826,14 @@ export default function AdminDashboard() {
 
     setDpfError("");
     setConfirmDpf(true);
+    setDpfModalOpen(true);
   };
 
   const submitDpf = async () => {
+    if (dpfSubmitting || dpfStatusLoading || dpfStatusError || dpfStatus?.logged) {
+      return;
+    }
+
     setDpfSubmitting(true);
     setDpfError("");
     try {
@@ -584,9 +853,12 @@ export default function AdminDashboard() {
       setConfirmDpf(false);
       setDpfModalOpen(false);
       setDpfForm(EMPTY_DPF_FORM);
+      refreshDpfStatus();
       refreshData();
     } catch (error) {
       setConfirmDpf(false);
+      setDpfModalOpen(false);
+      if (error?.response?.status === 409) refreshDpfStatus();
       setDpfError(
         error?.response?.data?.message ||
           error?.message ||
@@ -601,7 +873,8 @@ export default function AdminDashboard() {
     setSigningOut(true);
     setSignOutError("");
     try {
-      await api.post("/auth/signOut");
+      await signOut();
+      setSignOutConfirmOpen(false);
       navigate("/login", { replace: true });
     } catch (error) {
       setSignOutError(
@@ -654,7 +927,7 @@ export default function AdminDashboard() {
                 type="button"
                 key={id}
                 onClick={() => {
-                  setActiveTab(id);
+                  handleTabChange(id);
                   setMobileMenuOpen(false);
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
@@ -684,11 +957,16 @@ export default function AdminDashboard() {
                 {user?.email || "Signed-in account"}
               </p>
             </div>
+          </div>
+          <div className="mt-2">
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={() => {
+                setSignOutError("");
+                setSignOutConfirmOpen(true);
+              }}
               disabled={signingOut}
-              className="rounded-lg p-2 text-[#a3a3a3] transition hover:bg-white hover:text-rose-600 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#e5e5e5] bg-white px-3 py-2 text-xs font-semibold text-[#525252] transition hover:border-rose-200 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
               aria-label="Sign out"
               title="Sign out"
             >
@@ -697,6 +975,7 @@ export default function AdminDashboard() {
               ) : (
                 <LogOut className="h-4 w-4" />
               )}
+              {signingOut ? "Signing out..." : "Sign out"}
             </button>
           </div>
           {signOutError && (
@@ -739,7 +1018,7 @@ export default function AdminDashboard() {
             )}
             <button
               type="button"
-              onClick={() => setActiveTab("notifications")}
+              onClick={() => handleTabChange("notifications")}
               className="relative rounded-xl border border-[#e5e5e5] p-2.5 text-[#737373] transition hover:bg-[#fafafa] hover:text-[#0a0a0a]"
               aria-label="Open notifications"
             >
@@ -761,14 +1040,6 @@ export default function AdminDashboard() {
         </header>
 
         <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eaeaea] bg-[#fafafa] px-4 py-3 text-xs text-[#262626]">
-            <span className="inline-flex items-center gap-2 font-medium">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              All-member DPF analytics are not available in the current API.
-            </span>
-            <span className="font-semibold">No platform-wide member or audit API</span>
-          </div>
-
           {loadError && (
             <div
               role="alert"
@@ -820,7 +1091,7 @@ export default function AdminDashboard() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setActiveTab("library")}
+                        onClick={() => handleTabChange("library")}
                         className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
                       >
                         Open shared library
@@ -896,7 +1167,7 @@ export default function AdminDashboard() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setActiveTab("dpf")}
+                        onClick={() => handleTabChange("dpf")}
                         className="mt-5 inline-flex items-center gap-2 self-start text-xs font-semibold text-[#0a0a0a] hover:text-[#525252]"
                       >
                         Open DPF workspace <ChevronRight className="h-3.5 w-3.5" />
@@ -935,7 +1206,7 @@ export default function AdminDashboard() {
                       )}
                       <button
                         type="button"
-                        onClick={() => setActiveTab("library")}
+                        onClick={() => handleTabChange("library")}
                         className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#0a0a0a] hover:text-[#525252]"
                       >
                         Browse library <ChevronRight className="h-3.5 w-3.5" />
@@ -946,53 +1217,172 @@ export default function AdminDashboard() {
               )}
 
               {activeTab === "dpf" && (
-                <div className="space-y-6">
-                  <SectionHeading
-                    eyebrow="Daily Performance Form"
-                    title="DPF workspace"
-                    description="Use the same DPF fields as the member dashboard. Platform-wide reporting is not available from the current API."
-                    action={
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDpfError("");
-                          setDpfModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#262626]"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Submit DPF for this account
-                      </button>
-                    }
-                  />
-                  <Panel>
-                    <div className="flex items-start gap-4 rounded-2xl border border-[#eaeaea] bg-[#fafafa] p-5">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[#404040] shadow-sm">
-                        <Activity className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-bold text-[#0a0a0a]">
-                          All-member analytics are not connected
-                        </h3>
-                        <p className="mt-1 max-w-3xl text-xs leading-5 text-[#737373]">
-                          The existing <code>/dpf/analytics</code> endpoint
-                          returns only the signed-in account&apos;s records.
-                          Because this is the admin dashboard, those records
-                          aren&apos;t presented as member-wide analytics. A
-                          secure admin endpoint is needed before totals,
-                          trends, and comparisons for all members can be shown.
+                <div className="mx-auto max-w-5xl space-y-6">
+                  {dpfStatusLoading ? (
+                    <Panel>
+                      <div role="status" className="py-8 text-center">
+                        <LoaderCircle className="mx-auto h-6 w-6 animate-spin text-[#0a0a0a]" />
+                        <p className="mt-3 text-sm text-[#737373]">
+                          Checking today&apos;s DPF status...
                         </p>
                       </div>
+                    </Panel>
+                  ) : dpfStatusError ? (
+                    <Panel>
+                      <div className="mx-auto max-w-xl py-4 text-center">
+                        <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
+                        <h2 className="mt-3 text-lg font-semibold text-[#0a0a0a]">
+                          Unable to check DPF status
+                        </h2>
+                        <p role="alert" className="mt-2 text-sm text-red-700">
+                          {dpfStatusError}
+                        </p>
+                        <div className="mt-5 flex flex-wrap justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={refreshDpfStatus}
+                            className="rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#262626]"
+                          >
+                            Check again
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTabChange("overview")}
+                            className="inline-flex items-center gap-2 rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa]"
+                          >
+                            <LayoutDashboard className="h-4 w-4" />
+                            Go to Overview
+                          </button>
+                        </div>
+                      </div>
+                    </Panel>
+                  ) : dpfStatus?.logged ? (
+                    <Panel>
+                      <div className="mx-auto max-w-xl py-4 text-center">
+                        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-green-50 text-green-700">
+                          <CheckCircle2 className="h-7 w-7" />
+                        </span>
+                        <h2 className="mt-4 text-xl font-bold tracking-tight text-[#0a0a0a]">
+                          Today&apos;s DPF is complete
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 text-[#737373]">
+                          Your daily check-in has been recorded. You can submit
+                          another one tomorrow.
+                        </p>
+                        {Number.isInteger(dpfStatus.streak) && (
+                          <p className="mt-3 text-xs font-semibold text-[#404040]">
+                            Current streak: {dpfStatus.streak}{" "}
+                            {dpfStatus.streak === 1 ? "day" : "days"}
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleTabChange("overview")}
+                          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#262626]"
+                        >
+                          <LayoutDashboard className="h-4 w-4" />
+                          Go to Overview
+                        </button>
+                      </div>
+                    </Panel>
+                  ) : (
+                    <>
+                  <section className="relative overflow-hidden rounded-3xl bg-[#0a0a0a] px-6 py-7 text-white shadow-xl sm:px-8 sm:py-9">
+                    <div
+                      aria-hidden="true"
+                      className="absolute -right-20 -top-28 h-72 w-72 rounded-full border border-white/10"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute -right-8 -top-16 h-48 w-48 rounded-full border border-white/10"
+                    />
+                    <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+                      <div className="max-w-2xl">
+                        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">
+                          <Activity className="h-3.5 w-3.5" />
+                          Daily performance form
+                        </div>
+                        <p className="text-xs font-medium text-white/55">
+                          {new Intl.DateTimeFormat("en", {
+                            weekday: "long",
+                            month: "long",
+                            day: "numeric",
+                            year: "numeric",
+                          }).format(new Date())}
+                        </p>
+                        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                          Make today count.
+                        </h2>
+                        <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">
+                          Capture your focus, celebrate the wins, and set a
+                          clear intention for what comes next.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 sm:min-w-56">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[#0a0a0a]">
+                          <UserRound className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                            Check-in for
+                          </p>
+                          <p className="mt-1 truncate text-sm font-bold">
+                            {user?.fullname || "Your account"}
+                          </p>
+                          <p className="mt-1 text-[10px] text-white/55">
+                            One entry per day
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  </Panel>
+                    <div className="relative mt-7 border-t border-white/15 pt-5">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold">
+                            Daily check-in progress
+                          </p>
+                          <p className="mt-1 text-[11px] text-white/55">
+                            {dpfProgress.completed} of {dpfProgress.total} required
+                            items complete
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold">
+                          {dpfProgress.percentage}%
+                        </span>
+                      </div>
+                      <div
+                        className="h-2 overflow-hidden rounded-full bg-white/15"
+                        role="progressbar"
+                        aria-label="DPF completion"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={dpfProgress.percentage}
+                      >
+                        <div
+                          className="h-full rounded-full bg-white transition-all duration-300"
+                          style={{ width: `${dpfProgress.percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  <DpfSubmissionForm
+                    onSubmit={handleDpfReview}
+                    submitting={dpfSubmitting}
+                    error={dpfError}
+                    form={dpfForm}
+                    setForm={setDpfForm}
+                  />
+                    </>
+                  )}
                 </div>
               )}
 
               {activeTab === "library" && (
                 <div className="space-y-6">
                   <SectionHeading
-                    eyebrow="Learning resources"
-                    title="Shared library"
+                    eyebrow=""
+                    title="Manage library"
                     description="Browse and open resources that have already been added to the shared library."
                     action={
                       <span className="rounded-full bg-[#fafafa] px-3 py-1.5 text-xs font-semibold text-[#404040] ring-1 ring-[#eaeaea]">
@@ -1005,7 +1395,7 @@ export default function AdminDashboard() {
                       <div>
                         <h3 className="text-base font-bold text-[#0a0a0a]">Library resources</h3>
                         <p className="mt-1 text-xs text-[#737373]">
-                          Deletion is unavailable until a backend delete route is added.
+                          Open or remove a resource from the shared library.
                         </p>
                       </div>
                       <label className="relative w-full sm:hidden">
@@ -1044,9 +1434,21 @@ export default function AdminDashboard() {
                                 · {formatDate(material.createdAt)}
                               </p>
                             </div>
+                            <a
+                              href={material.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e5e5] px-2.5 py-2 text-[10px] font-semibold text-[#262626] transition hover:bg-[#f5f5f5]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Open
+                            </a>
                             <button
                               type="button"
-                              onClick={() => setDeleteTarget(material)}
+                              onClick={() => {
+                                setDeleteError("");
+                                setDeleteTarget(material);
+                              }}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 px-2.5 py-2 text-[10px] font-semibold text-red-600 transition hover:bg-red-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1088,41 +1490,111 @@ export default function AdminDashboard() {
               {activeTab === "tutorials" && (
                 <div className="space-y-6">
                   <SectionHeading
-                    eyebrow="Learning content"
+                    eyebrow=""
                     title="Tutorial management"
-                    description="Create and organize tutorials for members when tutorial management is connected."
+                    description="Create, schedule, edit, and remove tutorials for members."
                     action={
                       <button
                         type="button"
-                        disabled
-                        title="Tutorial creation is unavailable until a backend endpoint is added"
-                        className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white opacity-50"
+                        onClick={() => openTutorialEditor()}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#262626]"
                       >
                         <Plus className="h-4 w-4" />
                         Create tutorial
                       </button>
                     }
                   />
-                  <Panel>
-                    <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#eaeaea] bg-[#fafafa] p-4">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#525252]" />
-                      <div>
-                        <p className="text-xs font-semibold text-[#0a0a0a]">
-                          Tutorial management needs backend support
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-[#404040]">
-                          The current app has no tutorial list or create API.
-                          Creating tutorials is disabled so the UI won&apos;t
-                          imply that content was saved when it wasn&apos;t.
-                        </p>
-                      </div>
+                  {tutorialLoadError && (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                    >
+                      <span>{tutorialLoadError}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTutorialLoadError("");
+                          setTutorialLoading(true);
+                          setTutorialReloadKey((key) => key + 1);
+                        }}
+                        className="rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold hover:bg-red-100"
+                      >
+                        Retry
+                      </button>
                     </div>
-                    <EmptyState
-                      icon={GraduationCap}
-                      title="No tutorial data is available"
-                      description="Connect tutorial endpoints to manage lesson titles, descriptions, links, and publishing status here."
-                    />
-                  </Panel>
+                  )}
+                  {tutorialLoading ? (
+                    <Panel>
+                      <EmptyState
+                        icon={LoaderCircle}
+                        title="Loading tutorials"
+                        description="Fetching scheduled tutorials."
+                      />
+                    </Panel>
+                  ) : tutorialLoadError ? null : tutorials.length === 0 ? (
+                    <Panel>
+                      <EmptyState
+                        icon={GraduationCap}
+                        title="No tutorials yet"
+                        description="Create a tutorial to add a title, description, and optional learning link."
+                      />
+                    </Panel>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {tutorials.map((tutorial) => (
+                        <article
+                          key={tutorial.id}
+                          className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0">
+                              <h3 className="break-words text-sm font-semibold text-[#0a0a0a]">
+                                {tutorial.title}
+                              </h3>
+                              <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-[#737373]">
+                                {tutorial.description || "No description provided."}
+                              </p>
+                              {(tutorial.date || tutorial.time) && (
+                                <p className="mt-2 text-xs font-medium text-[#525252]">
+                                  {tutorial.date && formatDate(tutorial.date)}
+                                  {tutorial.date && tutorial.time && " · "}
+                                  {tutorial.time}
+                                </p>
+                              )}
+                              {tutorial.url && (
+                                <a
+                                  href={tutorial.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-3 inline-block break-all text-xs font-semibold text-[#404040] underline underline-offset-2 hover:text-[#0a0a0a]"
+                                >
+                                  Open tutorial
+                                </a>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openTutorialEditor(tutorial)}
+                                aria-label={`Edit ${tutorial.title}`}
+                                className="rounded-lg p-2 text-[#737373] transition hover:bg-[#f5f5f5] hover:text-[#0a0a0a]"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setTutorialToDelete(tutorial)}
+                                aria-label={`Delete ${tutorial.title}`}
+                                className="rounded-lg p-2 text-[#737373] transition hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1303,6 +1775,239 @@ export default function AdminDashboard() {
         </div>
       </main>
 
+      {tutorialEditorOpen && (
+        <ConfirmDialog
+          title={editingTutorial ? "Edit tutorial" : "Create tutorial"}
+          onClose={() => {
+            if (!tutorialSaving) setTutorialEditorOpen(false);
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setTutorialEditorOpen(false)}
+                disabled={tutorialSaving}
+                className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="tutorial-editor-form"
+                disabled={tutorialSaving}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {tutorialSaving && (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                )}
+                {tutorialSaving
+                  ? "Saving..."
+                  : editingTutorial
+                    ? "Save changes"
+                    : "Create tutorial"}
+              </button>
+            </>
+          }
+        >
+          <form
+            id="tutorial-editor-form"
+            className="space-y-4"
+            onSubmit={saveTutorial}
+          >
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#404040]">
+                Title
+              </span>
+              <input
+                autoFocus
+                required
+                value={tutorialForm.title}
+                onChange={(event) =>
+                  setTutorialForm((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))
+                }
+                placeholder="e.g. Getting started with study planning"
+                className="w-full rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm outline-none transition focus:border-[#a3a3a3]"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#404040]">
+                Description
+              </span>
+              <textarea
+                rows={4}
+                value={tutorialForm.description}
+                onChange={(event) =>
+                  setTutorialForm((current) => ({
+                    ...current,
+                    description: event.target.value,
+                  }))
+                }
+                placeholder="What will learners cover?"
+                className="w-full resize-y rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm outline-none transition focus:border-[#a3a3a3]"
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-[#404040]">
+                  Date
+                </span>
+                <input
+                  type="date"
+                  required={!editingTutorial || Boolean(editingTutorial.date)}
+                  value={tutorialForm.date}
+                  onChange={(event) =>
+                    setTutorialForm((current) => ({
+                      ...current,
+                      date: event.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm outline-none transition focus:border-[#a3a3a3]"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-[#404040]">
+                  Time
+                </span>
+                <input
+                  type="time"
+                  required={!editingTutorial || Boolean(editingTutorial.time)}
+                  value={tutorialForm.time}
+                  onChange={(event) =>
+                    setTutorialForm((current) => ({
+                      ...current,
+                      time: event.target.value,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm outline-none transition focus:border-[#a3a3a3]"
+                />
+              </label>
+            </div>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-[#404040]">
+                Tutorial link <span className="font-normal text-[#737373]">(optional)</span>
+              </span>
+              <input
+                type="url"
+                value={tutorialForm.url}
+                onChange={(event) =>
+                  setTutorialForm((current) => ({
+                    ...current,
+                    url: event.target.value,
+                  }))
+                }
+                placeholder="https://example.com/tutorial"
+                className="w-full rounded-xl border border-[#e5e5e5] px-3 py-2.5 text-sm outline-none transition focus:border-[#a3a3a3]"
+              />
+            </label>
+            {tutorialFormError && (
+              <p role="alert" className="text-xs font-medium text-red-700">
+                {tutorialFormError}
+              </p>
+            )}
+          </form>
+        </ConfirmDialog>
+      )}
+
+      {tutorialToDelete && (
+        <ConfirmDialog
+          title="Delete tutorial?"
+          onClose={() => {
+            if (!tutorialDeleting) {
+              setTutorialDeleteError("");
+              setTutorialToDelete(null);
+            }
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setTutorialDeleteError("");
+                  setTutorialToDelete(null);
+                }}
+                disabled={tutorialDeleting}
+                className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={deleteTutorial}
+                disabled={tutorialDeleting}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {tutorialDeleting && (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                )}
+                {tutorialDeleting ? "Deleting..." : "Delete tutorial"}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm leading-6 text-[#525252]">
+            Remove <strong className="text-[#0a0a0a]">{tutorialToDelete.title}</strong> from this browser?
+          </p>
+          <p className="mt-2 text-xs text-[#737373]">
+            This permanently removes the tutorial from the database.
+          </p>
+          {tutorialDeleteError && (
+            <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+              {tutorialDeleteError}
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+
+      {signOutConfirmOpen && (
+        <ConfirmDialog
+          title="Confirm sign out"
+          onClose={() => {
+            if (!signingOut) {
+              setSignOutError("");
+              setSignOutConfirmOpen(false);
+            }
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSignOutError("");
+                  setSignOutConfirmOpen(false);
+                }}
+                disabled={signingOut}
+                className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {signingOut && (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                )}
+                {signingOut ? "Signing out..." : "Sign out"}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm leading-6 text-[#525252]">
+            Are you sure you want to sign out of your account?
+          </p>
+          {signOutError && (
+            <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+              {signOutError}
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+
       {dpfModalOpen && (
         <ConfirmDialog
           title={confirmDpf ? "Confirm DPF submission" : "Daily Performance Form"}
@@ -1317,7 +2022,10 @@ export default function AdminDashboard() {
               <>
                 <button
                   type="button"
-                  onClick={() => setConfirmDpf(false)}
+                  onClick={() => {
+                    setConfirmDpf(false);
+                    setDpfModalOpen(false);
+                  }}
                   disabled={dpfSubmitting}
                   className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa] disabled:opacity-50"
                 >
@@ -1354,41 +2062,60 @@ export default function AdminDashboard() {
                 </p>
               )}
             </div>
-          ) : (
-            <DpfSubmissionForm
-              onSubmit={handleDpfReview}
-              submitting={dpfSubmitting}
-              error={dpfError}
-              form={dpfForm}
-              setForm={setDpfForm}
-            />
-          )}
+          ) : null}
         </ConfirmDialog>
       )}
 
       {deleteTarget && (
         <ConfirmDialog
           title="Delete library resource?"
-          onClose={() => setDeleteTarget(null)}
+          onClose={() => {
+            if (!deletingMaterial) {
+              setDeleteError("");
+              setDeleteTarget(null);
+            }
+          }}
           footer={
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(null)}
-              className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa]"
-            >
-              Close
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError("");
+                  setDeleteTarget(null);
+                }}
+                disabled={deletingMaterial}
+                className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteMaterial}
+                disabled={deletingMaterial}
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deletingMaterial && (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Delete material
+              </button>
+            </>
           }
         >
           <div className="rounded-xl border border-[#eaeaea] bg-[#fafafa] p-4">
             <p className="text-sm font-semibold text-[#0a0a0a]">
-              Permanent deletion isn&apos;t available yet.
+              This action permanently removes the resource.
             </p>
             <p className="mt-2 text-xs leading-5 text-[#262626]">
+              Delete{" "}
               <span className="font-semibold">{deleteTarget.originalName}</span>{" "}
-              has not been changed. A backend delete endpoint is required to
-              safely remove the file and its stored record.
+              from the shared library and its file storage?
             </p>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+                {deleteError}
+              </p>
+            )}
           </div>
         </ConfirmDialog>
       )}

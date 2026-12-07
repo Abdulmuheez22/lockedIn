@@ -1,9 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router";
 import {
   dpfRegistration,
+  fetchTutorials,
   fetchTodayDpfStatus,
   fetchUserData,
+  signOut,
 } from "../../services/api.services.js";
 import DocumentUpload from "./DocumentUpload.jsx";
 import FetchMaterial from "./fetchMaterial.jsx";
@@ -39,6 +42,8 @@ import {
   UserRound,
   FolderOpen,
   MoreHorizontal,
+  LoaderCircle,
+  LogOut,
 } from "lucide-react";
 
 const REQUIRED_KEYS = [
@@ -63,6 +68,17 @@ const todayFormatted = () =>
     month: "long",
     day: "numeric",
   });
+
+const formatTutorialDate = (value) => {
+  if (!value) return "";
+  return new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+};
 
 const getInitials = (name = "") =>
   name
@@ -745,12 +761,20 @@ const CheckIcon = () => (
 );
 
 export default function MemberDashboard() {
+  const navigate = useNavigate();
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [activeNav, setActiveNav] = useState("overview");
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [userData, setUserData] = useState(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [userDataError, setUserDataError] = useState("");
+  const [tutorials, setTutorials] = useState([]);
+  const [tutorialLoading, setTutorialLoading] = useState(true);
+  const [tutorialError, setTutorialError] = useState("");
+  const [tutorialReloadKey, setTutorialReloadKey] = useState(0);
   const isSidebarExpanded = sidebarHovered;
 
   useEffect(() => {
@@ -781,6 +805,34 @@ export default function MemberDashboard() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchTutorials()
+      .then((result) => {
+        if (!Array.isArray(result)) {
+          throw new Error("The tutorials response was not a list.");
+        }
+        if (isMounted) setTutorials(result);
+      })
+      .catch((error) => {
+        if (isMounted) {
+          setTutorialError(
+            error?.response?.data?.message ||
+              error?.message ||
+              "Unable to load tutorials.",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) setTutorialLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [tutorialReloadKey]);
 
   const displayName =
     userData?.fullname || (isLoadingUser ? "Loading profile..." : "Member");
@@ -816,6 +868,26 @@ export default function MemberDashboard() {
     }
     setActiveNav(id);
     setMobileMoreOpen(false);
+  };
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    setSignOutError("");
+    try {
+      await signOut();
+      setSignOutConfirmOpen(false);
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setSignOutError(
+        error?.response?.data?.message || "Unable to sign out. Please retry.",
+      );
+      setIsSigningOut(false);
+    }
+  };
+
+  const requestSignOutConfirmation = () => {
+    setSignOutError("");
+    setSignOutConfirmOpen(true);
   };
 
   const handleDpfSubmit = (e) => {
@@ -1227,7 +1299,7 @@ export default function MemberDashboard() {
           className={`border-t border-[#f0f0f0] ${
             isSidebarExpanded
               ? "m-3 rounded-2xl bg-[#fafafa] p-4"
-              : "m-2 flex justify-center p-2"
+              : "m-2 flex flex-col items-center p-2"
           }`}
         >
           <div className="flex items-center gap-3">
@@ -1252,9 +1324,37 @@ export default function MemberDashboard() {
               {/* )} */}
             </div>
           </div>
-            {/* <div className="p-4 border-t text-xs font-bold text-[#0a0a0a] truncate border-[#f0f0f0] m-3 rounded-2xl bg-[#fafafa]">
-              Sign out
-            </div> */}
+          <button
+            type="button"
+            onClick={requestSignOutConfirmation}
+            disabled={isSigningOut}
+            title={isSidebarExpanded ? undefined : "Sign out"}
+            aria-label="Sign out"
+            className={`mt-3 inline-flex items-center gap-2 rounded-xl text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              isSidebarExpanded
+                ? "w-full justify-start px-3 py-2.5 text-[#525252] hover:bg-white hover:text-rose-600"
+                : "mx-auto justify-center p-2 text-[#737373] hover:bg-white hover:text-rose-600"
+            }`}
+          >
+            {isSigningOut ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogOut className="h-4 w-4" />
+            )}
+            {isSidebarExpanded && (
+              <span>{isSigningOut ? "Signing out..." : "Sign out"}</span>
+            )}
+          </button>
+          {signOutError && (
+            <p
+              role="alert"
+              className={`mt-2 text-[10px] text-rose-600 ${
+                isSidebarExpanded ? "" : "md:hidden"
+              }`}
+            >
+              {signOutError}
+            </p>
+          )}
         </div>
       </aside>
 
@@ -1323,6 +1423,24 @@ export default function MemberDashboard() {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={requestSignOutConfirmation}
+                disabled={isSigningOut}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSigningOut ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogOut className="h-4 w-4" />
+                )}
+                {isSigningOut ? "Signing out..." : "Sign out"}
+              </button>
+              {signOutError && (
+                <p role="alert" className="mt-2 text-center text-xs text-rose-600">
+                  {signOutError}
+                </p>
+              )}
             </motion.section>
           </motion.div>
         )}
@@ -1828,20 +1946,107 @@ export default function MemberDashboard() {
           ) : activeNav === "profile" ? (
             <MemberProfileSection userData={userData} initials={initials} />
           ) : activeNav === "tutorial" ? (
-            <section
-              role="status"
-              className="flex min-h-[50vh] flex-col items-center justify-center rounded-3xl border border-[#eaeaea] bg-white px-6 py-12 text-center shadow-xs"
-            >
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-[#f5f5f5] text-[#0a0a0a]">
-                <BookOpen className="h-8 w-8" />
-              </span>
-              <h2 className="mt-5 text-xl font-bold tracking-tight text-[#0a0a0a]">
-                No Upcoming Tutorials
-              </h2>
-              <p className="mt-2 max-w-md text-sm text-[#737373]">
-                There are currently no upcoming tutorials scheduled. Please
-                stay tuned for future updates.
-              </p>
+            <section className="space-y-5">
+              <header>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#737373]">
+                  Keep learning
+                </p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0a0a0a]">
+                  Tutorials
+                </h2>
+                <p className="mt-1 text-sm text-[#737373]">
+                  Browse scheduled tutorials and open their learning links.
+                </p>
+              </header>
+
+              {tutorialLoading ? (
+                <section
+                  role="status"
+                  className="flex min-h-56 flex-col items-center justify-center rounded-3xl border border-[#eaeaea] bg-white px-6 py-10 text-center shadow-xs"
+                >
+                  <LoaderCircle className="h-6 w-6 animate-spin text-[#0a0a0a]" />
+                  <p className="mt-3 text-sm text-[#737373]">
+                    Loading tutorials...
+                  </p>
+                </section>
+              ) : tutorialError ? (
+                <section
+                  role="alert"
+                  className="rounded-3xl border border-red-200 bg-white p-6 text-center shadow-xs"
+                >
+                  <p className="text-sm text-red-700">{tutorialError}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTutorialError("");
+                      setTutorialLoading(true);
+                      setTutorialReloadKey((key) => key + 1);
+                    }}
+                    className="mt-4 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#262626]"
+                  >
+                    Try again
+                  </button>
+                </section>
+              ) : tutorials.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {tutorials.map((tutorial) => (
+                    <article
+                      key={tutorial.id}
+                      className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-xs"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f5f5f5] text-[#0a0a0a]">
+                          <BookOpen className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="break-words text-sm font-bold text-[#0a0a0a]">
+                            {tutorial.title}
+                          </h3>
+                          <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-[#737373]">
+                            {tutorial.description || "No description provided."}
+                          </p>
+                          {(tutorial.date || tutorial.time) && (
+                            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#525252]">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              {tutorial.date &&
+                                formatTutorialDate(tutorial.date)}
+                              {tutorial.date && tutorial.time && " · "}
+                              {tutorial.time}
+                            </p>
+                          )}
+                          {tutorial.url && (
+                            <a
+                              href={tutorial.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0a0a0a] underline underline-offset-2 hover:text-[#525252]"
+                            >
+                              Open tutorial
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <section
+                  role="status"
+                  className="flex min-h-56 flex-col items-center justify-center rounded-3xl border border-[#eaeaea] bg-white px-6 py-10 text-center shadow-xs"
+                >
+                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#f5f5f5] text-[#0a0a0a]">
+                    <BookOpen className="h-7 w-7" />
+                  </span>
+                  <h3 className="mt-4 text-base font-bold text-[#0a0a0a]">
+                    No Upcoming Tutorials
+                  </h3>
+                  <p className="mt-2 max-w-md text-sm text-[#737373]">
+                    There are currently no tutorials scheduled. Please stay
+                    tuned for future updates.
+                  </p>
+                </section>
+              )}
             </section>
           ) : activeNav === "analytics" ? (
             <MemberAnalyticsDashboard userData={userData} />
@@ -1996,6 +2201,71 @@ export default function MemberDashboard() {
           )}
         </div>
       </main>
+      <AnimatePresence>
+        {signOutConfirmOpen && (
+          <motion.div
+            className="fixed inset-0 z-[80] grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isSigningOut) {
+                setSignOutError("");
+                setSignOutConfirmOpen(false);
+              }
+            }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="member-signout-title"
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            >
+              <h2
+                id="member-signout-title"
+                className="text-lg font-semibold text-[#0a0a0a]"
+              >
+                Confirm sign out
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-[#525252]">
+                Are you sure you want to sign out of your account?
+              </p>
+              {signOutError && (
+                <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+                  {signOutError}
+                </p>
+              )}
+              <div className="mt-6 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignOutError("");
+                    setSignOutConfirmOpen(false);
+                  }}
+                  disabled={isSigningOut}
+                  className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSigningOut && (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {isSigningOut ? "Signing out..." : "Sign out"}
+                </button>
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
