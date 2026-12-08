@@ -5,7 +5,8 @@ import otpEMailtemplate from "../templates/otpEMail.template.js";
 
 export const sendOtp = async (userEmail: string, userName: string, otp: string) => {
 
-    const info = await transporter.sendMail({
+  try {
+      const info = await transporter.sendMail({
       from: `Locked In Circle ${env.userEmail}`, 
       to: userEmail, 
       subject: "OTP VERIFICATION CODE", 
@@ -18,6 +19,10 @@ export const sendOtp = async (userEmail: string, userName: string, otp: string) 
         `SMTP did not accept the OTP email: ${info.response || "recipient rejected"}`,
       );
     }
-
     return info;
+  } catch (error) {
+    console.log("Failed to send OTP email: ", error);
+    throw error;
+  }
+
 }
