@@ -6,7 +6,7 @@ import env from "./env.js";
 
  let transporter = nodemailer.createTransport({
     host: "smtp-relay.brevo.com",
-    port: 587,
+    port: 2525,
     secure: false, // true for 465, false for other ports
     auth: {
       user: env.smtpUser, // generated brevo user
