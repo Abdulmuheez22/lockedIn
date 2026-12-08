@@ -59,6 +59,11 @@ export const fetchDpfAnalytics = async () => {
   return res.data;
 }
 
+export const fetchAdminDpfAnalytics = async () => {
+  const res = await api.get("/dpf/admin/analytics");
+  return res.data;
+}
+
 export const fetchUserData = async () => {
   const res = await api.get("/dashboard/member/fetchUserData");
   return res.data;

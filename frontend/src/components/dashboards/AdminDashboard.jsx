@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import {
   Activity,
   AlertCircle,
+  BarChart3,
   Bell,
   CheckCircle2,
   ChevronRight,
@@ -26,6 +27,7 @@ import {
   Trash2,
   Upload,
   UserRound,
+  Users,
   X,
   Building2,
   Phone,
@@ -43,6 +45,8 @@ import {
   updateTutorial,
 } from "../../services/api.services.js";
 import DocumentUpload from "./DocumentUpload.jsx";
+import AdminAnalyticsDashboard from "./AdminAnalyticsDashboard.jsx";
+import MemberAnalyticsDashboard from "./MemberAnalyticsDashboard.jsx";
 
 const STUDY_METHODS = [
   "Reading",
@@ -92,6 +96,8 @@ const CHALLENGES = [
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "dpf", label: "DPF", icon: Activity },
+  { id: "personal-analytics", label: "Personal analytics", icon: BarChart3 },
+  { id: "general-analytics", label: "General analytics", icon: Users },
   { id: "library", label: "Library", icon: Library },
   { id: "upload", label: "Upload resources", icon: Upload },
   { id: "tutorials", label: "Tutorials", icon: GraduationCap },
@@ -1105,16 +1111,16 @@ export default function AdminDashboard() {
                       <span>
                         {materials.length} {materials.length === 1 ? "resource" : "resources"} in shared library
                       </span>
-                      <span>Member-wide analytics require admin data access</span>
+                      <span>Personal and general DPF analytics available</span>
                     </div>
                   </section>
 
                   <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <MetricCard
                       label="Member DPF analytics"
-                      value="Unavailable"
-                      detail="No admin-wide DPF endpoint is available yet"
-                      icon={FileText}
+                      value="Available"
+                      detail="Personal and all-member DPF reporting"
+                      icon={BarChart3}
                     />
                     <MetricCard
                       label="Shared resources"
@@ -1144,7 +1150,7 @@ export default function AdminDashboard() {
                         <SectionHeading
                           eyebrow="Platform reporting"
                           title="All-member DPF analytics"
-                          description="Overview metrics will be shown here once the admin API can return DPF records for all members."
+                          description="Review submitted DPF records across the platform."
                         />
                         <div className="rounded-2xl border border-[#eaeaea] bg-[#fafafa] p-5">
                           <div className="flex items-start gap-3">
@@ -1153,13 +1159,12 @@ export default function AdminDashboard() {
                             </span>
                             <div>
                               <p className="text-sm font-bold text-[#0a0a0a]">
-                                Member-wide data is not connected
+                                General member reporting is available
                               </p>
                               <p className="mt-1 text-xs leading-5 text-[#737373]">
-                                The current analytics route returns only the
-                                signed-in user&apos;s DPFs. This admin view
-                                intentionally does not use or mislabel that
-                                personal data as a platform total.
+                                Open general analytics to review all-member
+                                study time, methods, focus, understanding, and
+                                recent submissions.
                               </p>
                             </div>
                           </div>
@@ -1167,10 +1172,10 @@ export default function AdminDashboard() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleTabChange("dpf")}
+                        onClick={() => handleTabChange("general-analytics")}
                         className="mt-5 inline-flex items-center gap-2 self-start text-xs font-semibold text-[#0a0a0a] hover:text-[#525252]"
                       >
-                        Open DPF workspace <ChevronRight className="h-3.5 w-3.5" />
+                        Open general analytics <ChevronRight className="h-3.5 w-3.5" />
                       </button>
                     </Panel>
 
@@ -1376,6 +1381,14 @@ export default function AdminDashboard() {
                     </>
                   )}
                 </div>
+              )}
+
+              {activeTab === "personal-analytics" && (
+                <MemberAnalyticsDashboard userData={user} />
+              )}
+
+              {activeTab === "general-analytics" && (
+                <AdminAnalyticsDashboard view="general" />
               )}
 
               {activeTab === "library" && (

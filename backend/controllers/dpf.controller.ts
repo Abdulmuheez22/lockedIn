@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { dpfSchema } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
-import { dpfTable } from "../src/db/schema.js";
+import { dpfTable, usersTable } from "../src/db/schema.js";
 import { desc, eq } from "drizzle-orm";
 
 const getTodayEntryDate = () =>
@@ -134,5 +134,39 @@ export const fetchDpfAnalyticsHandler = async ( req: Request, res: Response ) =>
   } catch (error) {
     console.error("fetchDpfAnalyticsHandler error:", error);
     return res.status(500).json({ message: "Error fetching DPF analytics" });
+  }
+};
+
+export const fetchAllDpfAnalyticsHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const entries = await db
+      .select({
+        id: dpfTable.id,
+        userId: dpfTable.userId,
+        memberName: usersTable.fullName,
+        role: usersTable.role,
+        level: usersTable.level,
+        department: usersTable.department,
+        entryDate: dpfTable.entryDate,
+        studyMinutes: dpfTable.studyMinutes,
+        coursesStudied: dpfTable.coursesStudied,
+        studyMethods: dpfTable.studyMethods,
+        studyTechniques: dpfTable.studyTechniques,
+        focusLevel: dpfTable.focusLevel,
+        emotionalState: dpfTable.emotionalState,
+        understanding: dpfTable.understanding,
+        challengeFaced: dpfTable.challengeFaced,
+      })
+      .from(dpfTable)
+      .innerJoin(usersTable, eq(dpfTable.userId, usersTable.id))
+      .orderBy(desc(dpfTable.entryDate));
+
+    return res.status(200).json({ entries });
+  } catch (error) {
+    console.error("fetchAllDpfAnalyticsHandler error:", error);
+    return res.status(500).json({ message: "Error fetching general DPF analytics" });
   }
 };
