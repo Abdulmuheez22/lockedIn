@@ -32,7 +32,7 @@ const department = z.string().trim().min(1).max(255);
 
 const phoneNumber = z.string().trim().min(1).max(255);
 
-const otp = z.string().trim().max(6)
+const otp = z.string().trim().regex(/^\d{6}$/, "OTP must be exactly 6 digits")
 
 
 const studyMinutes = z.number().int().min(1).max(1440);

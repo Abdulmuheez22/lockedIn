@@ -64,9 +64,7 @@ export const signUp = async (req: Request, res: Response) => {
     try {
       await sendOtp(validatedRequest.data.email, firstName, otp);
     } catch (error) {
-      console.error("Signup OTP email failed:", {
-        message: error instanceof Error ? error.message : String(error),
-      });
+      console.error("Signup OTP email failed:", error);
       return res.status(503).json({
         code: "OTP_EMAIL_SEND_FAILED",
         message:
@@ -291,6 +289,19 @@ export const resendOtp = async (req: Request, res: Response) => {
     const hashedOtp = await passwordHasher(otp);
     const now = new Date();
 
+    const firstName = user.fullName.trim().split(/\s+/)[0] ?? "";
+    try {
+      await sendOtp(user.email, firstName, otp);
+    } catch (error) {
+      console.error("Resend OTP email failed:", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return res.status(503).json({
+        code: "OTP_EMAIL_SEND_FAILED",
+        message: "We couldn't send a new code. Please try again in a moment.",
+      });
+    }
+
     await db
       .update(usersTable)
       .set({
@@ -299,9 +310,6 @@ export const resendOtp = async (req: Request, res: Response) => {
         lastOtpSentAt: now,
       })
       .where(eq(usersTable.id, user.id));
-
-    const firstName = user.fullName.trim().split(/\s+/)[0] ?? "";
-    await sendOtp(user.email, firstName, otp);
 
     return res
       .status(200)
@@ -346,6 +354,20 @@ export const forgetPassword1 = async (req: Request, res: Response) => {
 
     const hashedOtp = await passwordHasher(otp);
 
+    const firstName = user.fullName.trim().split(/\s+/)[0] ?? "";
+
+    try {
+      await sendOtp(user.email, firstName, otp);
+    } catch (error) {
+      console.error("Password reset OTP email failed:", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return res.status(503).json({
+        code: "OTP_EMAIL_SEND_FAILED",
+        message: "We couldn't send the reset code. Please try again in a moment.",
+      });
+    }
+
     await db
       .update(usersTable)
       .set({
@@ -354,10 +376,6 @@ export const forgetPassword1 = async (req: Request, res: Response) => {
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       })
       .where(eq(usersTable.id, user.id));
-
-    const firstName = user.fullName.trim().split(/\s+/)[0] ?? "";
-
-    await sendOtp(user.email, firstName, otp);
 
     return res
       .status(200)
