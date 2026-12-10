@@ -1,19 +1,43 @@
-import { boolean, date, pgEnum, text, unique, uuid } from "drizzle-orm/pg-core";
-import { integer, pgTable, varchar, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  date,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  time,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
+ 
   id: uuid().primaryKey().defaultRandom(),
+ 
   fullName: varchar({ length: 255 }).notNull(),
+ 
   email: varchar({ length: 255 }).notNull().unique(),
+ 
   role: varchar({ length: 255 }).notNull().default("member"),
+ 
   password: varchar({ length: 255 }).notNull(),
+ 
   level: varchar({ length: 255 }).notNull(),
+ 
   department: varchar({ length: 255 }).notNull(),
+ 
   phoneNumber: varchar({ length: 255 }).notNull(),
+ 
   otp: varchar({ length: 255 }),
+ 
   expiresAt: timestamp("expires_at", { withTimezone: true }),
+ 
   lastOtpSentAt: timestamp("last_otp_sent_at", { withTimezone: true }),
+ 
   isEmailVerified: boolean().default(false).notNull(),
+ 
   refreshToken: varchar({ length: 255 }),
 });
 
@@ -137,4 +161,25 @@ export const documents = pgTable('documents', {
   
   createdAt: timestamp('created_at').defaultNow().notNull(),
 
+});
+
+export const tutorialsTable = pgTable("tutorials", {
+  
+  id: uuid().primaryKey().defaultRandom(),
+  
+  title: varchar({ length: 255 }).notNull(),
+  
+  description: text().default(""),
+  
+  url: text().default(""),
+  
+  date: date().notNull(),
+  
+  time: time().notNull(),
+  
+  createdBy: uuid("created_by").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

@@ -140,7 +140,7 @@ export default function DocumentUpload() {
           Upload Document
         </h2>
         <p className="text-xs text-[#737373] mt-0.5">
-          Attach verification documents (Max size: 10MB)
+          Add a learning resource to the shared library (Max size: 10MB)
         </p>
       </div>
 

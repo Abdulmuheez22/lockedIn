@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import {
   BarChart3,
   BookOpen,
-  CalendarDays,
   CheckCircle2,
   Clock,
   Flame,
@@ -44,12 +43,6 @@ const formatDuration = (minutes) => {
   return `${remainder}m`;
 };
 
-const formatDay = (key, options = { weekday: "short" }) =>
-  new Intl.DateTimeFormat("en", {
-    ...options,
-    timeZone: "UTC",
-  }).format(new Date(`${key}T00:00:00Z`));
-
 const getCurrentStreak = (entries) => {
   const dates = new Set(entries.map((entry) => entry.entryDate));
   let currentDate = getTodayKey();
@@ -86,46 +79,6 @@ const getValueCounts = (entries, field, isArray = false) => {
       percent: total ? (count / total) * 100 : 0,
     }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-};
-
-const getStudyChartData = (entries, range) => {
-  if (range === "all") {
-    const totalsByMonth = new Map();
-    entries.forEach((entry) => {
-      const month = entry.entryDate.slice(0, 7);
-      totalsByMonth.set(
-        month,
-        (totalsByMonth.get(month) ?? 0) + entry.studyMinutes,
-      );
-    });
-
-    return [...totalsByMonth.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-12)
-      .map(([month, minutes]) => ({
-        key: month,
-        label: formatDay(`${month}-01`, { month: "short" }),
-        hours: minutes / 60,
-      }));
-  }
-
-  const days = timeRanges.find((item) => item.value === range)?.days ?? 30;
-  const today = getTodayKey();
-  const minutesByDate = new Map(
-    entries.map((entry) => [entry.entryDate, entry.studyMinutes]),
-  );
-
-  return Array.from({ length: days }, (_, index) => {
-    const key = shiftDateKey(today, index - days + 1);
-    return {
-      key,
-      label:
-        days === 7
-          ? formatDay(key)
-          : new Date(`${key}T00:00:00Z`).getUTCDate().toString(),
-      hours: (minutesByDate.get(key) ?? 0) / 60,
-    };
-  });
 };
 
 function MetricCard({ title, value, caption, icon }) {
@@ -236,11 +189,6 @@ export default function MemberAnalyticsDashboard({ userData }) {
     ? totalMinutes / filteredEntries.length
     : 0;
   const currentStreak = getCurrentStreak(entries);
-  const studyChartData = getStudyChartData(filteredEntries, timeRange);
-  const maxStudyHours = Math.max(
-    1,
-    ...studyChartData.map((item) => item.hours),
-  );
   const courses = getValueCounts(filteredEntries, "coursesStudied", true).slice(
     0,
     6,
@@ -394,54 +342,6 @@ export default function MemberAnalyticsDashboard({ userData }) {
               </motion.div>
             ))}
           </motion.div>
-
-          <section className="rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-xs sm:p-7">
-            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h3 className="text-base font-bold tracking-tight text-[#0a0a0a]">
-                  Study time trend
-                </h3>
-                <p className="mt-1 text-xs text-[#737373]">
-                  {timeRange === "all"
-                    ? "Monthly hours recorded in your DPFs (latest 12 months)"
-                    : `Daily hours recorded in your DPFs (${range?.label})`}
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-[#737373]">
-                Average per entry: {formatDuration(averageMinutes)}
-              </span>
-            </div>
-            <div className="flex h-56 items-end gap-1 border-b border-[#f0f0f0] px-1 sm:gap-2">
-              {studyChartData.map((item) => (
-                <div
-                  key={item.key}
-                  title={`${item.key}: ${item.hours.toFixed(1)} hours`}
-                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                >
-                  <motion.div
-                    initial={{ height: 0 }}
-                    animate={{
-                      height: item.hours
-                        ? `${Math.max((item.hours / maxStudyHours) * 100, 3)}%`
-                        : "0%",
-                    }}
-                    transition={{ duration: 0.45 }}
-                    className={`w-full rounded-t-md ${
-                      item.hours
-                        ? "bg-[#0a0a0a] group-hover:bg-[#404040]"
-                        : "bg-transparent"
-                    }`}
-                  />
-                  <span className="mt-2 truncate text-[10px] font-medium text-[#737373]">
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-right text-[11px] text-[#737373]">
-              {timeRange === "all" ? "Hours per month" : "Hours per day"}
-            </p>
-          </section>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <DistributionPanel

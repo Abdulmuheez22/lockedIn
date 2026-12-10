@@ -116,8 +116,8 @@ export default function FetchMaterial() {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-8 border border-[#eaeaea] shadow-sm">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0f0]">
+    <div className="w-full max-w-2xl mx-auto rounded-3xl p-6 sm:p-8">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#575656]">
         <div>
           {/* <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">Library</h3> */}
           <p className="text-xs text-[#737373] mt-0.5">{materials.length} document{materials.length === 1 ? '' : 's'} available</p>

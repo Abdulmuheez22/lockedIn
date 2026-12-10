@@ -1,16 +1,21 @@
 import { createHash } from 'crypto';
 import type { Request, Response } from 'express';
 import { db } from '../src/index.js';
-import { documents } from '../src/db/schema.js';
-import { uploadToCloudinary } from '../services/cloudinary.service.js';
+import { documents, usersTable } from '../src/db/schema.js';
+import {
+  deleteFromCloudinary,
+  isCloudinaryResourceType,
+  uploadToCloudinary,
+} from '../services/cloudinary.service.js';
 import { desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
 
 export const uploadDocument = async (req: Request, res: Response) => {
   try {
     const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: 'Authentication required' });
+      return res.status(401).json({ message: 'Unauthorized' });
     }
 
     if (!req.file) {
@@ -63,7 +68,7 @@ export const fetchMaterials = async (req: Request, res: Response) => {
   const userId = req.userId;
 
   if (!userId) {
-    return res.status(401).json({ message: 'Authentication required' });
+    return res.status(401).json({ message: 'Unauthorized' });
   }
 
   try {
@@ -83,5 +88,68 @@ export const fetchMaterials = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Unable to fetch materials:', error);
     return res.status(500).json({ message: 'Unable to fetch materials' });
+  }
+};
+
+export const deleteMaterial = async (req: Request, res: Response) => {
+  const userId = req.userId;
+
+  if (!userId) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  const idResult = z.string().uuid().safeParse(req.params.id);
+  if (!idResult.success) {
+    return res.status(400).json({ message: 'Invalid material id' });
+  }
+
+  try {
+    const [user] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (user?.role !== 'admin') {
+      return res.status(403).json({ message: 'Only admins can delete materials' });
+    }
+
+    const [material] = await db
+      .select({
+        publicId: documents.publicId,
+        resourceType: documents.resourceType,
+      })
+      .from(documents)
+      .where(eq(documents.id, idResult.data))
+      .limit(1);
+
+    if (!material) {
+      return res.status(404).json({ message: 'Material not found' });
+    }
+
+    if (!isCloudinaryResourceType(material.resourceType)) {
+      console.error('Unsupported Cloudinary resource type:', material.resourceType);
+      return res.status(500).json({ message: 'Unable to delete material' });
+    }
+
+    const cloudinaryResult = await deleteFromCloudinary(
+      material.publicId,
+      material.resourceType,
+    );
+
+    if (
+      cloudinaryResult.result !== 'ok' &&
+      cloudinaryResult.result !== 'not found'
+    ) {
+      console.error('Cloudinary did not delete material:', cloudinaryResult);
+      return res.status(502).json({ message: 'Unable to delete stored material' });
+    }
+
+    await db.delete(documents).where(eq(documents.id, idResult.data));
+
+    return res.status(200).json({ message: 'Material deleted successfully' });
+  } catch (error) {
+    console.error('Unable to delete material:', error);
+    return res.status(500).json({ message: 'Unable to delete material' });
   }
 };
