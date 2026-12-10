@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Trophy,
   Upload,
   UserRound,
   Users,
@@ -47,55 +48,14 @@ import {
 import DocumentUpload from "./DocumentUpload.jsx";
 import AdminAnalyticsDashboard from "./AdminAnalyticsDashboard.jsx";
 import MemberAnalyticsDashboard from "./MemberAnalyticsDashboard.jsx";
-
-const STUDY_METHODS = [
-  "Reading",
-  "Note Taking",
-  "Revision",
-  "Practice",
-  "Watching Videos",
-  "Group Study",
-  "Teaching Others",
-];
-const STUDY_TECHNIQUES = [
-  "Pomodoro",
-  "Active Recall",
-  "Spaced Repetition",
-  "Feynman Technique",
-  "Mind Mapping",
-  "SQ3R Method",
-  "Cornell Note-Taking System",
-  "Self-Explanation",
-];
-const FOCUS_LEVELS = ["Very focused", "Somewhat focused", "Distracted"];
-const EMOTIONAL_STATES = [
-  "Motivated",
-  "Neutral",
-  "Frustrated",
-  "Anxious",
-  "Excited",
-  "Bored",
-];
-const UNDERSTANDING_LEVELS = [
-  "Very clear",
-  "Somewhat clear",
-  "Confused",
-  "Lost",
-];
-const CHALLENGES = [
-  "Time Management",
-  "Distractions",
-  "Lack of Motivation",
-  "Difficulty Understanding Material",
-  "Procrastination",
-  "Burnout",
-  "Nothing",
-  "unavailability of material",
-];
+import LeaderboardDashboard from "./LeaderboardDashboard.jsx";
+import DailyPerformanceForm from "./DailyPerformanceForm.jsx";
+import { EMPTY_DPF_FORM, getDpfProgress } from "../../utils/dpfFormUtils.js";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "dpf", label: "DPF", icon: Activity },
+  { id: "dpf", label: "Daliy Performance Form", icon: Activity },
+  { id: "leaderboard", label: "Leaderboard", icon: Trophy },
   { id: "personal-analytics", label: "Personal analytics", icon: BarChart3 },
   { id: "general-analytics", label: "General analytics", icon: Users },
   { id: "library", label: "Library", icon: Library },
@@ -105,19 +65,6 @@ const NAV_ITEMS = [
   { id: "profile", label: "Profile", icon: UserRound },
 ];
 
-const EMPTY_DPF_FORM = {
-  studyMinutes: "",
-  coursesStudied: [],
-  studyMethods: [],
-  studyTechniques: [],
-  focusLevel: "",
-  emotionalState: "",
-  understanding: "",
-  challengeFaced: "",
-  whatWentWell: "",
-  whatToImprove: "",
-  nextDayPlan: "",
-};
 const EMPTY_TUTORIAL_FORM = {
   title: "",
   description: "",
@@ -132,27 +79,6 @@ const formatDuration = (minutes = 0) => {
   if (hours && remainder) return `${hours}h ${remainder}m`;
   if (hours) return `${hours}h`;
   return `${remainder}m`;
-};
-
-const getDpfProgress = (form) => {
-  const requiredValues = [
-    Number(form.studyMinutes) >= 1 && Number(form.studyMinutes) <= 1440,
-    form.coursesStudied.length > 0,
-    form.studyMethods.length > 0,
-    form.studyTechniques.length > 0,
-    Boolean(form.focusLevel),
-    Boolean(form.emotionalState),
-    Boolean(form.understanding),
-    Boolean(form.challengeFaced),
-    Boolean(form.whatWentWell.trim()),
-    Boolean(form.whatToImprove.trim()),
-  ];
-  const completed = requiredValues.filter(Boolean).length;
-  return {
-    completed,
-    total: requiredValues.length,
-    percentage: Math.round((completed / requiredValues.length) * 100),
-  };
 };
 
 const formatDate = (value) => {
@@ -282,283 +208,16 @@ function ConfirmDialog({ title, children, onClose, footer }) {
   );
 }
 
-function DpfSubmissionForm({
-  onSubmit,
-  submitting,
-  error,
-  form,
-  setForm,
-}) {
-  const [topicInput, setTopicInput] = useState("");
-  const update = (key, value) =>
-    setForm((current) => ({ ...current, [key]: value }));
-  const addTopic = () => {
-    const topic = topicInput.trim();
-    if (topic && !form.coursesStudied.includes(topic)) {
-      update("coursesStudied", [...form.coursesStudied, topic]);
-    }
-    setTopicInput("");
-  };
-
-  const toggleOption = (key, option) => {
-    setForm((current) => ({
-      ...current,
-      [key]: current[key].includes(option)
-        ? current[key].filter((value) => value !== option)
-        : [...current[key], option],
-    }));
-  };
-
-  const selectClass =
-    "mt-1.5 w-full rounded-xl border border-[#e5e5e5] bg-white px-3 py-2.5 text-sm text-[#262626] outline-none transition focus:border-[#0a0a0a] focus:ring-4 focus:ring-[#0a0a0a]/10";
-  const labelClass = "text-xs font-semibold text-[#404040]";
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-4 sm:space-y-5">
-      <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-bold text-[#0a0a0a]">Study time</p>
-        <p className="mt-1 text-xs text-[#737373]">
-          Total focused minutes logged today
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {[
-            [45, "Under 1 hour"],
-            [120, "2 hours"],
-            [180, "3 hours"],
-            [240, "4 hours"],
-            [300, "5 hours"],
-            [360, "6 hours"],
-            [420, "Over 6 hours"],
-          ].map(([minutes, label]) => {
-            const selected = Number(form.studyMinutes) === minutes;
-            return (
-              <button
-                type="button"
-                key={minutes}
-                onClick={() => update("studyMinutes", String(minutes))}
-                aria-pressed={selected}
-                className={`rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-semibold transition ${
-                  selected
-                    ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
-                    : "border-[#e5e5e5] bg-[#fafafa] text-[#737373] hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        {/* <label className={`${labelClass} mt-4 block max-w-xs`}>
-          Or enter exact minutes
-          <input
-            type="number"
-            min="1"
-            max="1440"
-            value={form.studyMinutes}
-            onChange={(event) => update("studyMinutes", event.target.value)}
-            className={selectClass}
-            placeholder="e.g. 75"
-          />
-        </label> */}
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <div>
-          <p className={labelClass}>Courses / topics studied *</p>
-          <p className="mt-1 text-[11px] text-[#737373]">
-            Press Enter or Add topic to create a tag
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {form.coursesStudied.map((topic) => (
-            <button
-              type="button"
-              key={topic}
-              onClick={() =>
-                update(
-                  "coursesStudied",
-                  form.coursesStudied.filter((item) => item !== topic),
-                )
-              }
-              className="rounded-full border border-[#e5e5e5] bg-[#fafafa] px-3 py-1.5 text-xs font-semibold text-[#404040] hover:border-[#0a0a0a]"
-              aria-label={`Remove ${topic}`}
-            >
-              {topic} <span aria-hidden="true">×</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            value={topicInput}
-            onChange={(event) => setTopicInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addTopic();
-              }
-            }}
-            className={selectClass}
-            placeholder="Type a course or topic"
-          />
-          <button
-            type="button"
-            onClick={addTopic}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-2 text-xs font-semibold text-white transition hover:bg-[#262626] h-10 m-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add topic
-          </button>
-        </div>
-      </section>
-
-      {[
-        ["studyMethods", "Study methods", STUDY_METHODS],
-        ["studyTechniques", "Study techniques", STUDY_TECHNIQUES],
-      ].map(([key, title, options]) => (
-        <fieldset
-          key={key}
-          className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6"
-        >
-          <legend className="px-1 text-sm font-bold text-[#0a0a0a]">
-            {title}
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {options.map((option) => {
-              const active = form[key].includes(option);
-              return (
-                <button
-                  type="button"
-                  key={option}
-                  onClick={() => toggleOption(key, option)}
-                  aria-pressed={active}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
-                      : "border-[#e5e5e5] bg-white text-[#525252] hover:border-[#a3a3a3]"
-                  }`}
-                >
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
-
-      <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <h3 className="text-sm font-bold text-[#0a0a0a]">How did it feel?</h3>
-        <p className="mt-1 text-xs text-[#737373]">
-          Check in on your mindset and what challenged you.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {[
-            ["focusLevel", "Focus level", FOCUS_LEVELS],
-            ["emotionalState", "Emotional state", EMOTIONAL_STATES],
-            ["understanding", "Understanding", UNDERSTANDING_LEVELS],
-            ["challengeFaced", "Main challenge", CHALLENGES],
-          ].map(([key, title, options]) => (
-            <label key={key} className={labelClass}>
-              {title}
-              <select
-                required
-                value={form[key]}
-                onChange={(event) => update(key, event.target.value)}
-                className={selectClass}
-              >
-                <option value="">Select one</option>
-                {options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <div>
-          <h3 className="text-sm font-bold text-[#0a0a0a]">Reflect and reset</h3>
-          <p className="mt-1 text-xs text-[#737373]">
-            Notice your wins, then choose one thing to carry forward.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>
-            What went well?
-            <textarea
-              required
-              maxLength={5000}
-              value={form.whatWentWell}
-              onChange={(event) => update("whatWentWell", event.target.value)}
-              className={`${selectClass} min-h-28 resize-y`}
-              placeholder="Reflect on a positive part of your study session"
-            />
-          </label>
-          <label className={labelClass}>
-            What will you improve?
-            <textarea
-              required
-              maxLength={5000}
-              value={form.whatToImprove}
-              onChange={(event) => update("whatToImprove", event.target.value)}
-              className={`${selectClass} min-h-28 resize-y`}
-              placeholder="Note one area to improve"
-            />
-          </label>
-        </div>
-        <label className={`${labelClass} block`}>
-          Plan for tomorrow{" "}
-          <span className="font-normal text-[#a3a3a3]">(optional)</span>
-          <textarea
-            maxLength={5000}
-            value={form.nextDayPlan}
-            onChange={(event) => update("nextDayPlan", event.target.value)}
-            className={`${selectClass} min-h-24 resize-y`}
-            placeholder="What will you focus on next?"
-          />
-        </label>
-      </section>
-
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-      <div className="rounded-2xl bg-[#0a0a0a] p-5 text-white shadow-lg sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-bold">Ready to close out today?</p>
-            <p className="mt-1 text-xs text-white/65">
-              Take a final look at your reflection before saving it.
-            </p>
-          </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0a0a0a] transition hover:bg-[#f0f0f0] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
-            )}
-            Review and submit DPF
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const isSidebarExpanded = sidebarHovered || mobileMenuOpen;
   const [search, setSearch] = useState("");
   const [user, setUser] = useState(null);
   const [materials, setMaterials] = useState([]);
+  const [materialsLoadError, setMaterialsLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -620,7 +279,9 @@ export default function AdminDashboard() {
           setMaterials(
             Array.isArray(materialsResult.value) ? materialsResult.value : [],
           );
+          setMaterialsLoadError(false);
         } else {
+          setMaterialsLoadError(true);
           failures.push("library");
         }
         if (failures.length) {
@@ -704,6 +365,20 @@ export default function AdminDashboard() {
   const filteredMaterials = materials.filter((material) =>
     material.originalName?.toLowerCase().includes(search.toLowerCase()),
   );
+  const now = new Date();
+  const upcomingTutorials = tutorials
+    .filter((tutorial) => {
+      if (!tutorial.date) return false;
+      const date = String(tutorial.date).slice(0, 10);
+      const time = String(tutorial.time || "23:59").slice(0, 5);
+      const startsAt = new Date(`${date}T${time}:00`);
+      return !Number.isNaN(startsAt.getTime()) && startsAt >= now;
+    })
+    .sort((first, second) =>
+      `${first.date}T${first.time || "23:59"}`.localeCompare(
+        `${second.date}T${second.time || "23:59"}`,
+      ),
+    );
   const openTutorialEditor = (tutorial = null) => {
     setEditingTutorial(tutorial);
     setTutorialForm(
@@ -817,15 +492,9 @@ export default function AdminDashboard() {
   const handleDpfReview = (event) => {
     event.preventDefault();
     if (dpfStatusLoading || dpfStatusError || dpfStatus?.logged) return;
-    if (
-      Number(dpfForm.studyMinutes) < 1 ||
-      Number(dpfForm.studyMinutes) > 1440 ||
-      dpfForm.coursesStudied.length === 0 ||
-      !dpfForm.studyMethods.length ||
-      !dpfForm.studyTechniques.length
-    ) {
+    if (dpfProgress.percentage < 100) {
       setDpfError(
-        "Choose study time and add at least one course, method, and technique.",
+        "Complete all required sections before submitting.",
       );
       return;
     }
@@ -904,28 +573,54 @@ export default function AdminDashboard() {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-[#e5e5e5] bg-white transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+        onMouseEnter={() => setSidebarHovered(true)}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col border-r border-[#e5e5e5] bg-white transition-[width,transform] duration-300 md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+          isSidebarExpanded ? "md:w-[260px]" : "md:w-[76px]"
+        } ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-[84px] items-center gap-3 border-b border-[#f0f0f0] px-5">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#0a0a0a] text-white shadow-lg shadow-black/20">
+        <div
+          className={`flex h-[84px] items-center border-b border-[#f0f0f0] ${
+            isSidebarExpanded
+              ? "justify-between gap-3 px-5"
+              : "justify-center px-2"
+          }`}
+        >
+          {/* <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#0a0a0a] text-white shadow-lg shadow-black/20">
             <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
+          </div> */}
+          <div className={isSidebarExpanded ? "" : "hidden"}>
             <p className="text-sm font-bold tracking-tight text-[#0a0a0a]">
               Locked In Circle
             </p>
             <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#0a0a0a]">
-              Admin workspace
+              Admin Console
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#525252] transition hover:bg-[#f5f5f5] hover:text-[#0a0a0a] md:hidden"
+            aria-label="Cancel and close navigation"
+          >
+            <X className="h-5 w-5 text-[#0a0a0a] transition-transform duration-200 group-hover:rotate-90 group-hover:scale-110 group-active:scale-90" />
+            Cancel
+          </button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Admin sections">
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a3a3a3]">
-            Workspace
-          </p>
+        <nav
+          className={`flex-1 space-y-1 py-5 ${
+            isSidebarExpanded ? "px-3" : "px-2"
+          }`}
+          aria-label="Admin sections"
+        >
+          {isSidebarExpanded && (
+            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a3a3a3]">
+              Workspace
+            </p>
+          )}
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
@@ -936,26 +631,42 @@ export default function AdminDashboard() {
                   handleTabChange(id);
                   setMobileMenuOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                aria-label={label}
+                title={isSidebarExpanded ? undefined : label}
+                className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm font-semibold transition ${
+                  isSidebarExpanded
+                    ? "gap-3 px-3"
+                    : "justify-center px-0"
+                } ${
                   active
                     ? "bg-[#fafafa] text-[#262626]"
                     : "text-[#737373] hover:bg-[#fafafa] hover:text-[#0a0a0a]"
                 }`}
               >
-                <Icon className="h-[18px] w-[18px]" />
-                <span className="flex-1">{label}</span>
-                {active && <ChevronRight className="h-4 w-4" />}
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span className={isSidebarExpanded ? "flex-1" : "sr-only"}>
+                  {label}
+                </span>
+                {active && isSidebarExpanded && (
+                  <ChevronRight className="h-4 w-4" />
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="m-3 rounded-2xl border border-[#f0f0f0] bg-[#fafafa] p-3.5">
+        <div
+          className={`border-t border-[#f0f0f0] ${
+            isSidebarExpanded
+              ? "m-3 rounded-2xl bg-[#fafafa] p-3.5"
+              : "m-2 flex flex-col items-center p-2"
+          }`}
+        >
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0a0a0a] text-xs font-bold text-white">
-              {initials}
+              {isSidebarExpanded ? initials : <UserRound className="h-4 w-4" />}
             </span>
-            <div className="min-w-0 flex-1">
+            <div className={`min-w-0 flex-1 ${isSidebarExpanded ? "" : "hidden"}`}>
               <p className="truncate text-xs font-semibold text-[#0a0a0a]">
                 {user?.fullname || (loading ? "Loading profile..." : "Admin")}
               </p>
@@ -972,7 +683,9 @@ export default function AdminDashboard() {
                 setSignOutConfirmOpen(true);
               }}
               disabled={signingOut}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#e5e5e5] bg-white px-3 py-2 text-xs font-semibold text-[#525252] transition hover:border-rose-200 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#e5e5e5] bg-white py-2 text-xs font-semibold text-[#525252] transition hover:border-rose-200 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+                isSidebarExpanded ? "w-full px-3" : "mx-auto p-2"
+              }`}
               aria-label="Sign out"
               title="Sign out"
             >
@@ -981,11 +694,17 @@ export default function AdminDashboard() {
               ) : (
                 <LogOut className="h-4 w-4" />
               )}
-              {signingOut ? "Signing out..." : "Sign out"}
+              {isSidebarExpanded &&
+                (signingOut ? "Signing out..." : "Sign out")}
             </button>
           </div>
           {signOutError && (
-            <p role="alert" className="mt-2 text-[10px] text-rose-600">
+            <p
+              role="alert"
+              className={`mt-2 text-[10px] text-rose-600 ${
+                isSidebarExpanded ? "" : "hidden"
+              }`}
+            >
               {signOutError}
             </p>
           )}
@@ -1091,56 +810,62 @@ export default function AdminDashboard() {
                           Good to see you, {user?.fullname?.split(/\s+/)[0] || "Admin"}.
                         </h2>
                         <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">
-                          Review shared learning resources and monitor platform
-                          data as admin-wide analytics become available.
+                          Manage shared learning resources, organize tutorials,
+                          and review daily performance reports.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleTabChange("library")}
-                        className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
-                      >
-                        Open shared library
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <div className="relative mt-8 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-5 text-xs text-white/65">
-                      <span>
-                        {user?.role || "Admin"} account
-                      </span>
-                      <span>
-                        {materials.length} {materials.length === 1 ? "resource" : "resources"} in shared library
-                      </span>
-                      <span>Personal and general DPF analytics available</span>
                     </div>
                   </section>
 
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <MetricCard
-                      label="Member DPF analytics"
-                      value="Available"
-                      detail="Personal and all-member DPF reporting"
-                      icon={BarChart3}
-                    />
-                    <MetricCard
-                      label="Shared resources"
-                      value={loading ? "—" : materials.length}
-                      detail="Documents available in the shared library"
+                      label="Library resources"
+                      value={
+                        loading || materialsLoadError ? "—" : materials.length
+                      }
+                      detail={
+                        materialsLoadError
+                          ? "Library data could not be loaded"
+                          : "Documents available to members"
+                      }
                       icon={FolderOpen}
-                      tone="green"
                     />
                     <MetricCard
-                      label="Account profile"
-                      value={user ? "Loaded" : "Unavailable"}
-                      detail="Signed-in admin account details"
-                      icon={UserRound}
-                      tone="blue"
+                      label="Upcoming tutorials"
+                      value={
+                        tutorialLoading || tutorialLoadError
+                          ? "—"
+                          : upcomingTutorials.length
+                      }
+                      detail={
+                        tutorialLoadError
+                          ? "Tutorial schedule could not be loaded"
+                          : "Scheduled learning sessions"
+                      }
+                      icon={GraduationCap}
                     />
                     <MetricCard
-                      label="Audit logs"
-                      value="Unavailable"
-                      detail="No audit-log endpoint is available yet"
-                      icon={ShieldCheck}
+                      label="Your DPF today"
+                      value={
+                        dpfStatusLoading
+                          ? "Checking"
+                          : dpfStatusError
+                            ? "Unavailable"
+                            : dpfStatus?.logged
+                              ? "Complete"
+                              : "Due today"
+                      }
+                      detail={
+                        dpfStatusError
+                          ? "Unable to verify today’s check-in"
+                          : dpfStatus?.logged &&
+                              Number.isInteger(dpfStatus?.streak)
+                            ? `Current streak: ${dpfStatus.streak} ${
+                                dpfStatus.streak === 1 ? "day" : "days"
+                              }`
+                            : "Daily performance check-in status"
+                      }
+                      icon={Activity}
                     />
                   </div>
 
@@ -1148,9 +873,9 @@ export default function AdminDashboard() {
                     <Panel className="flex min-h-64 flex-col justify-between">
                       <div>
                         <SectionHeading
-                          eyebrow="Platform reporting"
-                          title="All-member DPF analytics"
-                          description="Review submitted DPF records across the platform."
+                          eyebrow="Member progress"
+                          title="Daily performance reports"
+                          description="Explore submitted check-ins across the platform."
                         />
                         <div className="rounded-2xl border border-[#eaeaea] bg-[#fafafa] p-5">
                           <div className="flex items-start gap-3">
@@ -1159,12 +884,11 @@ export default function AdminDashboard() {
                             </span>
                             <div>
                               <p className="text-sm font-bold text-[#0a0a0a]">
-                                General member reporting is available
+                                Review real submission data
                               </p>
                               <p className="mt-1 text-xs leading-5 text-[#737373]">
-                                Open general analytics to review all-member
-                                study time, methods, focus, understanding, and
-                                recent submissions.
+                                View entries by date, along with study time,
+                                courses, methods, focus, and reflections.
                               </p>
                             </div>
                           </div>
@@ -1175,7 +899,7 @@ export default function AdminDashboard() {
                         onClick={() => handleTabChange("general-analytics")}
                         className="mt-5 inline-flex items-center gap-2 self-start text-xs font-semibold text-[#0a0a0a] hover:text-[#525252]"
                       >
-                        Open general analytics <ChevronRight className="h-3.5 w-3.5" />
+                        Open member reports <ChevronRight className="h-3.5 w-3.5" />
                       </button>
                     </Panel>
 
@@ -1185,7 +909,21 @@ export default function AdminDashboard() {
                         title="Library at a glance"
                         description="Recent resources currently available to members."
                       />
-                      {materials.length ? (
+                      {materialsLoadError ? (
+                        <div
+                          role="alert"
+                          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                        >
+                          <p>Library resources could not be loaded.</p>
+                          <button
+                            type="button"
+                            onClick={refreshData}
+                            className="mt-3 font-semibold underline underline-offset-2"
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      ) : materials.length ? (
                         <div className="space-y-2">
                           {materials.slice(0, 4).map((material) => (
                             <div
@@ -1218,6 +956,83 @@ export default function AdminDashboard() {
                       </button>
                     </Panel>
                   </div>
+
+                  <Panel>
+                    <SectionHeading
+                      eyebrow="Learning schedule"
+                      title="Upcoming tutorials"
+                      description="The next scheduled sessions from your tutorial calendar."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => handleTabChange("tutorials")}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e5e5e5] px-3 py-2 text-xs font-semibold text-[#404040] transition hover:bg-[#fafafa]"
+                        >
+                          Manage tutorials
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      }
+                    />
+                    {tutorialLoading ? (
+                      <p role="status" className="py-6 text-center text-sm text-[#737373]">
+                        Loading tutorial schedule...
+                      </p>
+                    ) : tutorialLoadError ? (
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                      >
+                        <p>{tutorialLoadError}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTutorialLoadError("");
+                            setTutorialLoading(true);
+                            setTutorialReloadKey((key) => key + 1);
+                          }}
+                          className="mt-3 font-semibold underline underline-offset-2"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    ) : upcomingTutorials.length ? (
+                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {upcomingTutorials.slice(0, 3).map((tutorial) => (
+                          <article
+                            key={tutorial.id}
+                            className="rounded-xl border border-[#f0f0f0] bg-[#fafafa] p-4"
+                          >
+                            <div className="flex items-start gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-[#404040] shadow-sm">
+                                <GraduationCap className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <h3 className="truncate text-sm font-semibold text-[#0a0a0a]">
+                                  {tutorial.title}
+                                </h3>
+                                <p className="mt-1 text-xs text-[#737373]">
+                                  {formatDate(tutorial.date)}
+                                  {tutorial.time &&
+                                    ` · ${String(tutorial.time).slice(0, 5)}`}
+                                </p>
+                                {tutorial.description && (
+                                  <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#525252]">
+                                    {tutorial.description}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon={GraduationCap}
+                        title="No upcoming tutorials"
+                        description="Create a tutorial with a future date to show it here."
+                      />
+                    )}
+                  </Panel>
                 </div>
               )}
 
@@ -1291,94 +1106,17 @@ export default function AdminDashboard() {
                       </div>
                     </Panel>
                   ) : (
-                    <>
-                  <section className="relative overflow-hidden rounded-3xl bg-[#0a0a0a] px-6 py-7 text-white shadow-xl sm:px-8 sm:py-9">
-                    <div
-                      aria-hidden="true"
-                      className="absolute -right-20 -top-28 h-72 w-72 rounded-full border border-white/10"
+                    <DailyPerformanceForm
+                      onSubmit={handleDpfReview}
+                      submitting={dpfSubmitting}
+                      error={dpfError}
+                      form={dpfForm}
+                      setForm={setDpfForm}
+                      onChange={() => setDpfError("")}
+                      userName={user?.fullname || "Your account"}
+                      streak={dpfStatus?.streak || 0}
+                      submitLabel="Review and submit DPF"
                     />
-                    <div
-                      aria-hidden="true"
-                      className="absolute -right-8 -top-16 h-48 w-48 rounded-full border border-white/10"
-                    />
-                    <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-                      <div className="max-w-2xl">
-                        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">
-                          <Activity className="h-3.5 w-3.5" />
-                          Daily performance form
-                        </div>
-                        <p className="text-xs font-medium text-white/55">
-                          {new Intl.DateTimeFormat("en", {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                          }).format(new Date())}
-                        </p>
-                        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                          Make today count.
-                        </h2>
-                        <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">
-                          Capture your focus, celebrate the wins, and set a
-                          clear intention for what comes next.
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 sm:min-w-56">
-                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-[#0a0a0a]">
-                          <UserRound className="h-5 w-5" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
-                            Check-in for
-                          </p>
-                          <p className="mt-1 truncate text-sm font-bold">
-                            {user?.fullname || "Your account"}
-                          </p>
-                          <p className="mt-1 text-[10px] text-white/55">
-                            One entry per day
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="relative mt-7 border-t border-white/15 pt-5">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-bold">
-                            Daily check-in progress
-                          </p>
-                          <p className="mt-1 text-[11px] text-white/55">
-                            {dpfProgress.completed} of {dpfProgress.total} required
-                            items complete
-                          </p>
-                        </div>
-                        <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold">
-                          {dpfProgress.percentage}%
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 overflow-hidden rounded-full bg-white/15"
-                        role="progressbar"
-                        aria-label="DPF completion"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={dpfProgress.percentage}
-                      >
-                        <div
-                          className="h-full rounded-full bg-white transition-all duration-300"
-                          style={{ width: `${dpfProgress.percentage}%` }}
-                        />
-                      </div>
-                    </div>
-                  </section>
-
-                  <DpfSubmissionForm
-                    onSubmit={handleDpfReview}
-                    submitting={dpfSubmitting}
-                    error={dpfError}
-                    form={dpfForm}
-                    setForm={setDpfForm}
-                  />
-                    </>
                   )}
                 </div>
               )}
@@ -1390,6 +1128,8 @@ export default function AdminDashboard() {
               {activeTab === "general-analytics" && (
                 <AdminAnalyticsDashboard view="general" />
               )}
+
+              {activeTab === "leaderboard" && <LeaderboardDashboard />}
 
               {activeTab === "library" && (
                 <div className="space-y-6">

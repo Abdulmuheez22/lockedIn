@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   fetchDpfAnalyticsHandler,
   fetchAllDpfAnalyticsHandler,
+  fetchLeaderboardHandler,
   dpfRegistrationHandler,
   fetchTodayDpfStatusHandler,
 } from "../controllers/dpf.controller.js";
@@ -10,14 +11,15 @@ import { requireAdmin } from "../middleware/requireAdmin.middleware.js";
 
 const dpfRouter = Router();
 
+
 dpfRouter.get("/analytics", verifyJWT, fetchDpfAnalyticsHandler);
-dpfRouter.get(
-  "/admin/analytics",
-  verifyJWT,
-  requireAdmin,
-  fetchAllDpfAnalyticsHandler,
-);
+
+dpfRouter.get("/fetchLeaderboard", verifyJWT, fetchLeaderboardHandler);
+
+dpfRouter.get("/admin/analytics",verifyJWT,requireAdmin,fetchAllDpfAnalyticsHandler);
+
 dpfRouter.get("/today", verifyJWT,  fetchTodayDpfStatusHandler);
+
 dpfRouter.post("/reg", verifyJWT, dpfRegistrationHandler);
 
 export default dpfRouter;

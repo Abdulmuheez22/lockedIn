@@ -45,71 +45,6 @@ const countValues = (entries, field, arrayField = false) => {
     .slice(0, 6);
 };
 
-const getTodayKey = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-
-const shiftDateKey = (key, days) => {
-  const date = new Date(`${key}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
-
-const getCurrentStreak = (entries) => {
-  const dates = new Set(entries.map((entry) => entry.entryDate.slice(0, 10)));
-  let date = getTodayKey();
-  if (!dates.has(date)) date = shiftDateKey(date, -1);
-
-  let streak = 0;
-  while (dates.has(date)) {
-    streak += 1;
-    date = shiftDateKey(date, -1);
-  }
-  return streak;
-};
-
-const summarizeMembers = (entries) => {
-  const members = new Map();
-  entries.forEach((entry) => {
-    if (!members.has(entry.userId)) {
-      members.set(entry.userId, {
-        userId: entry.userId,
-        memberName: entry.memberName,
-        role: entry.role,
-        level: entry.level,
-        department: entry.department,
-        entries: [],
-      });
-    }
-    members.get(entry.userId).entries.push(entry);
-  });
-
-  return [...members.values()]
-    .map((member) => {
-      const sortedEntries = [...member.entries].sort((a, b) =>
-        b.entryDate.localeCompare(a.entryDate),
-      );
-      const totalMinutes = sortedEntries.reduce(
-        (total, entry) => total + (Number(entry.studyMinutes) || 0),
-        0,
-      );
-      const latestEntry = sortedEntries[0];
-      return {
-        ...member,
-        entries: sortedEntries,
-        latestEntry,
-        totalMinutes,
-        averageMinutes: totalMinutes / sortedEntries.length,
-        currentStreak: getCurrentStreak(sortedEntries),
-      };
-    })
-    .sort((a, b) => a.memberName.localeCompare(b.memberName));
-};
-
 function MetricCard({ label, value, detail, icon: Icon }) {
   return (
     <article className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm">
@@ -160,6 +95,7 @@ function Distribution({ title, items, emptyText }) {
 
 export default function AdminAnalyticsDashboard({ view = "personal" }) {
   const [entries, setEntries] = useState([]);
+  const [totalMembers, setTotalMembers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -177,6 +113,16 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
             : await fetchDpfAnalytics();
         if (active) {
           setEntries(Array.isArray(response?.entries) ? response.entries : []);
+          setTotalMembers(
+            view === "general"
+              ? Number(response?.totalMembers) ||
+                  new Set(
+                    Array.isArray(response?.entries)
+                      ? response.entries.map((entry) => entry.userId)
+                      : [],
+                  ).size
+              : 0,
+          );
         }
       } catch (requestError) {
         if (active) {
@@ -206,7 +152,17 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
   const methods = countValues(entries, "studyMethods", true);
   const focus = countValues(entries, "focusLevel");
   const understanding = countValues(entries, "understanding");
-  const memberSummaries = useMemo(() => summarizeMembers(entries), [entries]);
+  const dpfSummaryGroups = useMemo(() => {
+    const groups = new Map();
+    [...entries]
+      .sort((a, b) => b.entryDate.localeCompare(a.entryDate))
+      .forEach((entry) => {
+        const date = entry.entryDate.slice(0, 10);
+        if (!groups.has(date)) groups.set(date, []);
+        groups.get(date).push(entry);
+      });
+    return [...groups.entries()];
+  }, [entries]);
 
   if (loading) {
     return (
@@ -264,10 +220,18 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
           icon={Activity}
         />
         <MetricCard
-          label="Study time"
-          value={formatDuration(totalMinutes)}
-          detail="Total recorded study time"
-          icon={Clock3}
+          label={view === "general" ? "Members" : "Study time"}
+          value={
+            view === "general"
+              ? totalMembers
+              : formatDuration(totalMinutes)
+          }
+          detail={
+            view === "general"
+              ? "Including the admin"
+              : "Total recorded study time"
+          }
+          icon={view === "general" ? Users : Clock3}
         />
         <MetricCard
           label={view === "general" ? "Users" : "Courses"}
@@ -289,7 +253,7 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      {/* <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
         <Distribution
           title="Study methods"
           items={methods}
@@ -305,130 +269,125 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
           items={understanding}
           emptyText="No understanding data yet."
         />
-      </div>
+      </div> */}
 
       {view === "general" && (
-        <>
-          <section className="overflow-hidden rounded-2xl border border-[#eaeaea] bg-white">
-            <div className="border-b border-[#eaeaea] px-5 py-4">
-              <h3 className="font-semibold">User DPF summary</h3>
-              <p className="mt-1 text-xs text-[#737373]">
-                One row per user with DPF submissions. Category values show
-                each user&apos;s latest entry.
-              </p>
-            </div>
-            {memberSummaries.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1150px] border-collapse text-left text-xs">
-                  <thead className="bg-[#fafafa] text-[10px] uppercase tracking-wide text-[#737373]">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">User</th>
-                      <th className="px-4 py-3 font-semibold">DPF entries</th>
-                      <th className="px-4 py-3 font-semibold">Current streak</th>
-                      <th className="px-4 py-3 font-semibold">Total study time</th>
-                      <th className="px-4 py-3 font-semibold">Average study time</th>
-                      <th className="px-4 py-3 font-semibold">Understanding</th>
-                      <th className="px-4 py-3 font-semibold">Focus level</th>
-                      <th className="px-4 py-3 font-semibold">Study technique</th>
-                      <th className="px-4 py-3 font-semibold">Challenge reported</th>
-                      <th className="px-4 py-3 font-semibold">Emotional state</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#efefef]">
-                    {memberSummaries.map((member) => (
-                      <tr key={member.userId} className="align-top">
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-[#0a0a0a]">
-                            {member.memberName || "User"}
-                          </p>
-                          <p className="mt-1 text-[10px] text-[#737373]">
-                            {[member.role, member.department, member.level]
-                              .filter(Boolean)
-                              .join(" · ") || "Member details unavailable"}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3 font-medium">
-                          {member.entries.length}
-                        </td>
-                        <td className="px-4 py-3">
-                          {member.currentStreak}{" "}
-                          {member.currentStreak === 1 ? "day" : "days"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {formatDuration(member.totalMinutes)}
-                        </td>
-                        <td className="px-4 py-3">
-                          {formatDuration(member.averageMinutes)}
-                        </td>
-                        <td className="px-4 py-3">
-                          {member.latestEntry.understanding || "—"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {member.latestEntry.focusLevel || "—"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {Array.isArray(member.latestEntry.studyTechniques) &&
-                          member.latestEntry.studyTechniques.length
-                            ? member.latestEntry.studyTechniques.join(", ")
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {member.latestEntry.challengeFaced || "—"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {member.latestEntry.emotionalState || "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="px-5 py-8 text-sm text-[#737373]">
-                No member DPF submissions yet.
-              </p>
-            )}
-          </section>
-
-          <section className="overflow-hidden rounded-2xl border border-[#eaeaea] bg-white">
-            <div className="border-b border-[#eaeaea] px-5 py-4">
-              <h3 className="font-semibold">Recent user submissions</h3>
-            </div>
-            {entries.length ? (
-              <div className="divide-y divide-[#efefef]">
-                {entries.slice(0, 10).map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {entry.memberName || "User"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#737373]">
-                        {entry.role || "User"} ·{" "}
-                        {entry.department || "Department unavailable"} ·{" "}
-                        {entry.level || "Level unavailable"}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold">
-                        {formatDuration(entry.studyMinutes)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#737373]">
-                        {formatDate(entry.entryDate)}
-                      </p>
-                    </div>
+        <section className="overflow-hidden rounded-2xl border border-[#eaeaea] bg-white">
+          <div className="border-b border-[#eaeaea] px-5 py-4">
+            <h3 className="font-semibold">User DPF summary</h3>
+            <p className="mt-1 text-xs text-[#737373]">
+              DPF submissions grouped by entry date.
+            </p>
+          </div>
+          {dpfSummaryGroups.length ? (
+            <div className="divide-y divide-[#efefef]">
+              {dpfSummaryGroups.map(([date, dateEntries]) => (
+                <section key={date}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#fafafa] px-5 py-3">
+                    <h4 className="text-xs font-semibold text-[#404040]">
+                      {formatDate(date)}
+                    </h4>
+                    <p className="text-[10px] text-[#737373]">
+                      {dateEntries.length}{" "}
+                      {dateEntries.length === 1 ? "submission" : "submissions"}{" "}
+                      ·{" "}
+                      {formatDuration(
+                        dateEntries.reduce(
+                          (total, entry) =>
+                            total + (Number(entry.studyMinutes) || 0),
+                          0,
+                        ),
+                      )}{" "}
+                      study time
+                    </p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="px-5 py-8 text-sm text-[#737373]">
-                No member DPF submissions yet.
-              </p>
-            )}
-          </section>
-        </>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
+                      <thead className="text-[10px] uppercase tracking-wide text-[#737373]">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold">User</th>
+                          <th className="px-4 py-3 font-semibold">
+                            Study time
+                          </th>
+                          <th className="px-4 py-3 font-semibold">Courses</th>
+                          <th className="px-4 py-3 font-semibold">
+                            Study methods
+                          </th>
+                          <th className="px-4 py-3 font-semibold">
+                            Techniques
+                          </th>
+                          <th className="px-4 py-3 font-semibold">Focus</th>
+                          <th className="px-4 py-3 font-semibold">
+                            Understanding
+                          </th>
+                          <th className="px-4 py-3 font-semibold">
+                            Challenge
+                          </th>
+                          <th className="px-4 py-3 font-semibold">
+                            Emotional state
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#efefef]">
+                        {dateEntries.map((entry) => (
+                          <tr key={entry.id} className="align-top">
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-[#0a0a0a]">
+                                {entry.memberName || "User"}
+                              </p>
+                              <p className="mt-1 text-[10px] text-[#737373]">
+                                {[entry.role, entry.department, entry.level]
+                                  .filter(Boolean)
+                                  .join(" · ") || "Member details unavailable"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 font-medium">
+                              {formatDuration(entry.studyMinutes)}
+                            </td>
+                            <td className="px-4 py-3">
+                              {Array.isArray(entry.coursesStudied) &&
+                              entry.coursesStudied.length
+                                ? entry.coursesStudied.join(", ")
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {Array.isArray(entry.studyMethods) &&
+                              entry.studyMethods.length
+                                ? entry.studyMethods.join(", ")
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {Array.isArray(entry.studyTechniques) &&
+                              entry.studyTechniques.length
+                                ? entry.studyTechniques.join(", ")
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {entry.focusLevel || "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {entry.understanding || "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {entry.challengeFaced || "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              {entry.emotionalState || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <p className="px-5 py-8 text-sm text-[#737373]">
+              No member DPF submissions yet.
+            </p>
+          )}
+        </section>
       )}
     </div>
   );
