@@ -143,9 +143,6 @@ export default function SignIn() {
     if (!password) {
       next.password = "Please enter your password.";
       firstBad = firstBad || "password";
-    } else if (password.length < 8) {
-      next.password = "Password must be at least 8 characters.";
-      firstBad = firstBad || "password";
     }
 
     setErrors(next);
