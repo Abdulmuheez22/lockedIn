@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate, Link } from "react-router";
+import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import {
   forgetPassword1,
@@ -158,8 +158,6 @@ const StepProgress = ({ currentStep }) => {
 };
 
 export default function ForgotPassword() {
-  const navigate = useNavigate();
-
   /* ------- flow state: 0 = email, 1 = otp, 2 = new password, 3 = done ------- */
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -885,17 +883,11 @@ export default function ForgotPassword() {
                       Your password has been reset successfully. You can now sign in with your new credentials.
                     </p>
 
-                    <Link>
-                    to="/signin"
-                    <motion.button
-                      type="button"
-                      // onClick={() => navigate("/signin")}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.98 }}
+                    <Link
+                      to="/signin"
                       className="w-full mt-7 py-3.5 rounded-xl bg-[#0a0a0a] text-white text-[15px] font-semibold flex items-center justify-center gap-2 shadow-lg shadow-[#0a0a0a]/25 hover:bg-[#1f1f1f] transition-colors duration-200"
                     >
                       Back to sign in <ArrowRightIcon />
-                    </motion.button>
                     </Link>
                   </motion.div>
                 )}
@@ -905,14 +897,11 @@ export default function ForgotPassword() {
             {/* ---------- Footer Navigation ---------- */}
             {step < 3 && (
               <div className="mt-6 text-center">
-                <Link to="/signin">
-                <button
-                  type="button"
-                  // onClick={() => navigate("/login")}
+                <Link
+                  to="/signin"
                   className="inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#737373] hover:text-[#0a0a0a] transition-colors"
                 >
                   <ArrowLeftIcon /> Back to sign in
-                </button>
                 </Link>
               </div>
             )}
