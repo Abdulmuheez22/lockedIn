@@ -94,18 +94,12 @@ function LeaderboardDetailsRow({ member, isOpen, reduceMotion, colSpan }) {
               className="overflow-hidden"
             >
               <div className="border-t border-[#eaeaea] bg-[#fafafa] px-4 py-4 sm:px-5">
-                <div className="grid gap-3 text-xs sm:grid-cols-3">
+                <div className="grid gap-3 text-xs sm:grid-cols-2">
                   <p className="text-[#404040]">
                     <span className="font-semibold text-[#0a0a0a]">
                       {member.entries.length}
                     </span>{" "}
                     DPF {member.entries.length === 1 ? "submission" : "submissions"}
-                  </p>
-                  <p className="text-[#404040]">
-                    <span className="font-semibold text-[#0a0a0a]">
-                      {member.totalStudyPoints}
-                    </span>{" "}
-                    total study points
                   </p>
                   <p className="text-[#404040]">
                     <span className="font-semibold text-[#0a0a0a]">
@@ -364,15 +358,9 @@ export default function LeaderboardDashboard() {
                       </th>
                       <th
                         scope="col"
-                        className="hidden px-3 py-3 text-right sm:table-cell"
-                      >
-                        Total study points
-                      </th>
-                      <th
-                        scope="col"
                         className="hidden px-3 py-3 text-right md:table-cell"
                       >
-                        Study time
+                       Total Study time
                       </th>
                       <th scope="col" className="px-3 py-3 text-right">
                         Streak
@@ -431,7 +419,6 @@ export default function LeaderboardDashboard() {
                                 {member.memberName || "User"}
                               </p>
                               <p className="mt-0.5 text-[11px] text-[#737373] sm:hidden tabular-nums">
-                                {member.totalStudyPoints} study pts ·{" "}
                                 {formatDuration(member.totalMinutes)}
                               </p>
                               <p className="mt-0.5 hidden text-[11px] text-[#737373] sm:block tabular-nums">
@@ -444,10 +431,6 @@ export default function LeaderboardDashboard() {
 
                             <td className="px-3 py-3.5 text-right align-middle font-bold text-[#0a0a0a] tabular-nums">
                               {member.totalPoints}
-                            </td>
-
-                            <td className="hidden px-3 py-3.5 text-right align-middle font-semibold text-[#404040] sm:table-cell tabular-nums">
-                              {member.totalStudyPoints}
                             </td>
 
                             <td className="hidden px-3 py-3.5 text-right align-middle text-xs font-medium text-[#737373] md:table-cell tabular-nums">
@@ -494,7 +477,7 @@ export default function LeaderboardDashboard() {
                             member={member}
                             isOpen={isOpen}
                             reduceMotion={reduceMotion}
-                            colSpan={7}
+                            colSpan={6}
                           />
                         </Fragment>
                       );
