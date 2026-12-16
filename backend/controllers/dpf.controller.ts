@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { dpfSchema } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
 import { dpfTable, usersTable } from "../src/db/schema.js";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 const getTodayEntryDate = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
@@ -184,17 +184,42 @@ export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const entries = await db
+    const [requestingUser] = await db
+      .select({
+        role: usersTable.role,
+        level: usersTable.level,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.userId))
+      .limit(1);
+
+    if (!requestingUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const leaderboardQuery = db
       .select({
         id: dpfTable.id,
         userId: dpfTable.userId,
         memberName: usersTable.fullName,
+        level: usersTable.level,
         entryDate: dpfTable.entryDate,
         studyMinutes: dpfTable.studyMinutes,
       })
       .from(dpfTable)
-      .innerJoin(usersTable, eq(dpfTable.userId, usersTable.id))
-      .orderBy(desc(dpfTable.entryDate));
+      .innerJoin(usersTable, eq(dpfTable.userId, usersTable.id));
+
+    const entries =
+      requestingUser.role === "admin"
+        ? await leaderboardQuery.orderBy(desc(dpfTable.entryDate))
+        : await leaderboardQuery
+            .where(
+              and(
+                eq(usersTable.role, "member"),
+                eq(usersTable.level, requestingUser.level),
+              ),
+            )
+            .orderBy(desc(dpfTable.entryDate));
 
     return res.status(200).json({ entries });
   } catch (error) {

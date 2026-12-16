@@ -15,6 +15,11 @@ let refreshPromise = null;
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
+    if (["ECONNABORTED", "ETIMEDOUT"].includes(error.code)) {
+      error.message =
+        "The request timed out. Please check your internet connection and try again later.";
+    }
+
     const original = error.config;
     const tokenError = ["TOKEN_EXPIRED", "ACCESS_TOKEN_MISSING"].includes(
       error.response?.data?.code,

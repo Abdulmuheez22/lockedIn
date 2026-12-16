@@ -178,7 +178,7 @@ function LeaderboardSkeleton({ reduceMotion }) {
   );
 }
 
-export default function LeaderboardDashboard() {
+export default function LeaderboardDashboard({ userLevel }) {
   const reduceMotion = useReducedMotion() ?? false;
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -230,6 +230,7 @@ export default function LeaderboardDashboard() {
         grouped.set(entry.userId, {
           userId: entry.userId,
           memberName: entry.memberName,
+          level: entry.level,
           entries: [],
         });
       }
@@ -286,7 +287,7 @@ export default function LeaderboardDashboard() {
             
           </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0a0a0a]">
-            Leaderboard
+            {userLevel ? `${userLevel} Leaderboard` : "Leaderboard"}
           </h2>
         </div>
         <button
@@ -418,6 +419,9 @@ export default function LeaderboardDashboard() {
                               <p className="truncate font-semibold text-[#0a0a0a]">
                                 {member.memberName || "User"}
                               </p>
+                              <p className="mt-1 text-[11px] font-medium text-[#525252]">
+                                {member.level || "Level unavailable"}
+                              </p>
                               <p className="mt-0.5 text-[11px] text-[#737373] sm:hidden tabular-nums">
                                 {formatDuration(member.totalMinutes)}
                               </p>
@@ -446,7 +450,7 @@ export default function LeaderboardDashboard() {
                             </td>
 
                             <td className="py-3.5 pl-2 pr-4 text-right align-middle sm:pr-5">
-                              <button
+                              {/* <button
                                 type="button"
                                 aria-expanded={isOpen}
                                 aria-controls={`leaderboard-details-${member.userId}`}
@@ -458,7 +462,7 @@ export default function LeaderboardDashboard() {
                                 onClick={() =>
                                   setExpandedUserId(isOpen ? null : member.userId)
                                 }
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#737373] transition hover:border-[#e5e5e5] hover:bg-white hover:text-[#0a0a0a]"
+                                className="inline-flex hidden h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#737373] transition hover:border-[#e5e5e5] hover:bg-white hover:text-[#0a0a0a]"
                               >
                                 <motion.span
                                   animate={{ rotate: isOpen ? 180 : 0 }}
@@ -469,7 +473,7 @@ export default function LeaderboardDashboard() {
                                 >
                                   <ChevronDown className="h-4 w-4" />
                                 </motion.span>
-                              </button>
+                              </button> */}
                             </td>
                           </motion.tr>
 
