@@ -423,6 +423,7 @@ export default function LeaderboardDashboard({ userLevel }) {
                                 {member.level || "Level unavailable"}
                               </p>
                               <p className="mt-0.5 text-[11px] text-[#737373] sm:hidden tabular-nums">
+                                Total study time:{" "}
                                 {formatDuration(member.totalMinutes)}
                               </p>
                               <p className="mt-0.5 hidden text-[11px] text-[#737373] sm:block tabular-nums">
