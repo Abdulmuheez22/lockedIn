@@ -20,6 +20,7 @@ app.use(
     origin: [
       "http://localhost:5173",
       "https://locked-in-circle.vercel.app",
+      "https://locked-in-circle.netlify.app"
     ],
     credentials: true,
   })
