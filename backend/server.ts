@@ -31,6 +31,10 @@ app.use(cookieParser())
 
 app.use(endpointlogger)
 
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 app.use("/api/auth", auth)
 
 app.use("/api/dpf", dpfRouter)

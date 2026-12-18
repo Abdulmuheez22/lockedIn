@@ -1,8 +1,10 @@
 import api from "../lib/axios";
 
 
-
-
+export const wakeBackend = async () => {
+  const res = await api.get("/health");
+  return res.data;
+};
 
 export const signUp = async (data) => {
   const res = await api.post("/auth/signUp", data);
