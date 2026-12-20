@@ -2,7 +2,7 @@ import api from "../lib/axios";
 
 
 export const wakeBackend = async () => {
-  const res = await api.get("/health");
+  const res = await api.get("/health", { timeout: 15000 });
   return res.data;
 };
 

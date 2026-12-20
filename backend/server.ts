@@ -1,5 +1,3 @@
-
-
 import cors from "cors"
 import express from "express"
 import cookieParser from "cookie-parser";
@@ -32,7 +30,12 @@ app.use(cookieParser())
 app.use(endpointlogger)
 
 app.get("/api/health", (_req, res) => {
-  res.status(200).json({ status: "ok" });
+  try {
+    res.status(200).json({ message: "Server is healthy" });
+  } catch (error) {
+    console.error("Health check failed:", error);
+    res.status(500).json({ message: "Server is unhealthy", error });
+  }
 });
 
 app.use("/api/auth", auth)

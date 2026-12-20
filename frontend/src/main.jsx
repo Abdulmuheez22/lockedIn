@@ -14,6 +14,10 @@ import PulseLoader from "./components/PulseLoader.jsx";
 import NotFoundPage from "./components/NotFoundPage.jsx";
 import AdminDashboard from "./components/dashboards/AdminDashboard.jsx";
 
+if (import.meta.env.DEV) {
+  import("eruda").then(({ default: eruda }) => eruda.init());
+}
+
 
 
 setTimeout(() => {
