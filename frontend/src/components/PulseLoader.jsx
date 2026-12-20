@@ -18,6 +18,7 @@ const LOADING_STEPS = [
 export default function PulseLoader({
   message = "Loading your workspace...",
   subtext = "Please hold on while we secure your session",
+  pendingLabel = "Verifying session",
   showSteps = true,
   progress, // optional 0..100 for real determinate loading
   steps = LOADING_STEPS,
@@ -308,7 +309,7 @@ export default function PulseLoader({
             <span>
               {elapsedSeconds >= 5
                 ? "Waking up backend service..."
-                : "Verifying session"}
+                : pendingLabel}
             </span>
             <span>
               {isDeterminate ? `${Math.round(clampedProgress)}%` : `${elapsedSeconds}s`}

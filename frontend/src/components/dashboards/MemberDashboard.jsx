@@ -31,7 +31,7 @@ import {
   Phone,
   UserRound,
   FolderOpen,
-  MoreHorizontal,
+  Menu,
   LoaderCircle,
   LogOut,
   Trophy,
@@ -401,7 +401,7 @@ const CheckIcon = () => (
 export default function MemberDashboard() {
   const navigate = useNavigate();
   const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeNav, setActiveNav] = useState("overview");
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -413,7 +413,7 @@ export default function MemberDashboard() {
   const [tutorialLoading, setTutorialLoading] = useState(true);
   const [tutorialError, setTutorialError] = useState("");
   const [tutorialReloadKey, setTutorialReloadKey] = useState(0);
-  const isSidebarExpanded = sidebarHovered;
+  const isSidebarExpanded = sidebarHovered || mobileSidebarOpen;
 
   useEffect(() => {
     let isMounted = true;
@@ -488,19 +488,13 @@ export default function MemberDashboard() {
     { id: "profile", label: "Profile", icon: <UserRound /> },
   ];
 
-  const primaryNavItems = navItems.filter((item) =>
-    ["overview", "dpf", "materials", "analytics"].includes(item.id),
-  );
-  const moreNavItems = navItems.filter(
-    (item) => !["overview", "dpf", "materials", "analytics"].includes(item.id),
-  );
   const handleNavSelection = (id) => {
     if (id === "dpf" && activeNav !== "dpf") {
       setIsCheckingDpfStatus(true);
       setSubmissionError("");
     }
     setActiveNav(id);
-    setMobileMoreOpen(false);
+    setMobileSidebarOpen(false);
   };
 
   const handleSignOut = async () => {
@@ -624,7 +618,7 @@ export default function MemberDashboard() {
     setSubmissionError("");
     setSubmitted(false);
     setActiveNav("overview");
-    setMobileMoreOpen(false);
+    setMobileSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -642,8 +636,18 @@ export default function MemberDashboard() {
     <div className="min-h-screen w-full bg-[#FFFFFF] text-[#050315] flex flex-col md:flex-row font-sans antialiased selection:bg-[#0a0a0a] selection:text-white">
       {/* ---------- Mobile Header ---------- */}
       <header className="md:hidden flex items-center justify-between px-4 py-3.5 bg-white border-b border-[#eaeaea] sticky top-0 z-30">
-        <div className="min-w-0">
-          <div>
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileSidebarOpen}
+            aria-controls="member-sidebar"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[#eaeaea] text-[#404040] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
             <p className="text-[#0a0a0a] font-bold text-sm tracking-tight">
               Locked In Circle
             </p>
@@ -662,13 +666,30 @@ export default function MemberDashboard() {
         </button>
       </header>
 
-      {/* ---------- Sidebar Drawer / Navigation ---------- */}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <motion.button
+            type="button"
+            aria-label="Close navigation menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMobileSidebarOpen(false)}
+            className="fixed inset-0 z-[60] bg-black/30 backdrop-blur-[2px] md:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ---------- Sidebar Navigation ---------- */}
       <aside
+        id="member-sidebar"
         onMouseEnter={() => setSidebarHovered(true)}
         onMouseLeave={() => setSidebarHovered(false)}
-        className={`hidden md:sticky md:top-0 md:flex md:h-screen shrink-0 ${
-          isSidebarExpanded ? "w-[260px]" : "w-[76px]"
-        } bg-white border-r border-[#eaeaea] flex-col justify-between transition-[width] duration-300 ease-in-out`}
+        className={`fixed inset-y-0 left-0 z-[70] flex h-screen w-[260px] shrink-0 flex-col justify-between overflow-y-auto border-r border-[#eaeaea] bg-white transition-[width,transform] duration-300 ease-in-out ${
+          mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
+        } md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 ${
+          isSidebarExpanded ? "md:w-[260px]" : "md:w-[76px]"
+        }`}
       >
         <div>
           {/* Brand Logo Header */}
@@ -687,6 +708,14 @@ export default function MemberDashboard() {
                 Members Portal
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="Close navigation menu"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[#eaeaea] text-[#737373] md:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Navigation Links */}
@@ -814,139 +843,6 @@ export default function MemberDashboard() {
         </div>
       </aside>
 
-      {/* ---------- Mobile Bottom Navigation ---------- */}
-      <AnimatePresence>
-        {mobileMoreOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] md:hidden"
-          >
-            <button
-              type="button"
-              onClick={() => setMobileMoreOpen(false)}
-              aria-label="Close more menu"
-              className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
-            />
-            <motion.section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="mobile-more-title"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="absolute inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-2xl"
-            >
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2
-                    id="mobile-more-title"
-                    className="text-base font-bold text-[#0a0a0a]"
-                  >
-                    More
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#737373]">
-                    More tools and account options
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileMoreOpen(false)}
-                  aria-label="Close menu"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-[#eaeaea] text-[#737373] transition hover:bg-[#f5f5f5] hover:text-[#0a0a0a]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {moreNavItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavSelection(item.id)}
-                    className={`flex min-h-14 items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                      activeNav === item.id
-                        ? "border-[#0a0a0a] bg-[#f5f5f5] text-[#0a0a0a]"
-                        : "border-[#eaeaea] text-[#525252] hover:bg-[#fafafa]"
-                    }`}
-                  >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f5f5] text-[#0a0a0a] [&>svg]:h-5 [&>svg]:w-5">
-                      {item.icon}
-                    </span>
-                    <span className="text-xs font-semibold">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={requestSignOutConfirmation}
-                disabled={isSigningOut}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSigningOut ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <LogOut className="h-4 w-4" />
-                )}
-                {isSigningOut ? "Signing out..." : "Sign out"}
-              </button>
-              {signOutError && (
-                <p role="alert" className="mt-2 text-center text-xs text-rose-600">
-                  {signOutError}
-                </p>
-              )}
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <nav
-        aria-label="Primary navigation"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-[#eaeaea] bg-white/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur-xl md:hidden"
-      >
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
-          {primaryNavItems.map((item) => {
-            const isActive = activeNav === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavSelection(item.id)}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0a0a0a] ${
-                  isActive
-                    ? "bg-[#f5f5f5] text-[#0a0a0a]"
-                    : "text-[#737373] hover:bg-[#fafafa] hover:text-[#0a0a0a]"
-                }`}
-              >
-                <span className="grid h-5 w-5 place-items-center [&>svg]:h-5 [&>svg]:w-5">
-                  {item.icon}
-                </span>
-                <span className="max-w-full truncate text-[10px] font-semibold leading-4">
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setMobileMoreOpen((open) => !open)}
-            aria-expanded={mobileMoreOpen}
-            aria-haspopup="dialog"
-            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0a0a0a] ${
-              mobileMoreOpen || moreNavItems.some((item) => item.id === activeNav)
-                ? "bg-[#f5f5f5] text-[#0a0a0a]"
-                : "text-[#737373] hover:bg-[#fafafa] hover:text-[#0a0a0a]"
-            }`}
-          >
-            <MoreHorizontal className="h-5 w-5" />
-            <span className="text-[10px] font-semibold leading-4">More</span>
-          </button>
-        </div>
-      </nav>
-
       {/* ---------- Main Content Area (Full Screen Flow) ---------- */}
       <main className="flex-1 min-w-0 flex flex-col min-h-screen bg-[#FAFAFA]">
         {/* Desktop Sticky Header */}
@@ -997,7 +893,7 @@ export default function MemberDashboard() {
         </header>
 
         {/* Dynamic Full Screen Content Container */}
-        <div className="flex-1 space-y-6 p-4 pb-28 sm:p-8 sm:pb-28 md:pb-8">
+        <div className="flex-1 space-y-6 p-4 sm:p-8">
           {userDataError && (
             <p
               role="alert"
