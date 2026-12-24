@@ -145,20 +145,17 @@ function AlreadyLoggedTodayView() {
         Today&apos;s DPF Has Been Submitted
       </h2>
       <p className="mt-2 text-[#737373] text-sm sm:text-base max-w-md">
-        Your Daily Performance Form for today has already been submitted.
-        Please return tomorrow to complete your next entry.
+        Your Daily Performance Form for today has already been submitted. Please
+        return tomorrow to complete your next entry.
       </p>
     </div>
   );
 }
 
-function MemberProfileSection({
-  userData,
-  initials,
-  onSignOut,
-  isSigningOut,
-}) {
-  const upperRole = userData?.role?.charAt(0).toUpperCase() + userData?.role?.slice(1) || "Member";
+function MemberProfileSection({ userData, initials, onSignOut, isSigningOut }) {
+  const upperRole =
+    userData?.role?.charAt(0).toUpperCase() + userData?.role?.slice(1) ||
+    "Member";
   const details = [
     {
       label: "Full name",
@@ -220,7 +217,9 @@ function MemberProfileSection({
               {userData?.fullname || "Member"}
             </h2>
             <p className="mt-1.5 text-sm text-white/70">
-              {userData?.role?.charAt(0).toUpperCase() + userData?.role?.slice(1) || "Member"} · Locked In Circle
+              {userData?.role?.charAt(0).toUpperCase() +
+                userData?.role?.slice(1) || "Member"}{" "}
+              · Locked In Circle
             </p>
           </div>
         </div>
@@ -508,11 +507,20 @@ export default function MemberDashboard() {
 
   const navItems = [
     { id: "overview", label: "Overview", icon: <DashboardIcon /> },
-    { id: "dpf", label: "DPF", fullName: "Daily Performance Form", icon: <DpfIcon />, },
+    {
+      id: "dpf",
+      label: "DPF",
+      fullName: "Daily Performance Form",
+      icon: <DpfIcon />,
+    },
     { id: "leaderboard", label: "Leaderboard", icon: <Trophy /> },
     { id: "analytics", label: "Analytics", icon: <AnalyticsIcon /> },
     { id: "materials", label: "Library", icon: <FolderOpen /> },
-    { id: "upload materials", label: "Upload to Library", icon: <UploadIcon /> },
+    {
+      id: "upload materials",
+      label: "Upload to Library",
+      icon: <UploadIcon />,
+    },
     { id: "tutorial", label: "Tutorial", icon: <BookOpen /> },
     { id: "notifications", label: "Notifications", icon: <BellIcon /> },
     { id: "profile", label: "Profile", icon: <UserRound /> },
@@ -750,9 +758,7 @@ export default function MemberDashboard() {
 
           {/* Navigation Links */}
           <nav
-            className={`space-y-1.5 ${
-              isSidebarExpanded ? "p-4" : "px-2 py-4"
-            }`}
+            className={`space-y-1.5 ${isSidebarExpanded ? "p-4" : "px-2 py-4"}`}
           >
             {navItems.map((item) => {
               const isActive = activeNav === item.id;
@@ -788,9 +794,7 @@ export default function MemberDashboard() {
                     </span>
                     <span
                       className={
-                        isSidebarExpanded
-                          ? "whitespace-nowrap"
-                          : "sr-only"
+                        isSidebarExpanded ? "whitespace-nowrap" : "sr-only"
                       }
                     >
                       {item.label}
@@ -950,9 +954,7 @@ export default function MemberDashboard() {
                     <p className="text-sm text-red-700">{dpfStatusError}</p>
                     <button
                       type="button"
-                      onClick={() =>
-                        setDpfStatusReloadKey((key) => key + 1)
-                      }
+                      onClick={() => setDpfStatusReloadKey((key) => key + 1)}
                       className="mt-4 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white"
                     >
                       Try again
@@ -1153,7 +1155,9 @@ export default function MemberDashboard() {
                 <div className="relative grid gap-8 xl:grid-cols-[minmax(0,1fr)_17rem] xl:items-end xl:justify-between">
                   <div className="min-w-0 max-w-3xl">
                     <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
-                      <span aria-hidden="true" className="text-white/35">·</span>
+                      <span aria-hidden="true" className="text-white/35">
+                        ·
+                      </span>
                       <span className="normal-case tracking-normal text-white/60">
                         {todayFormatted()}
                       </span>
@@ -1176,13 +1180,17 @@ export default function MemberDashboard() {
                         {userData?.department && (
                           <span className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white/80">
                             <Building2 className="h-3.5 w-3.5 shrink-0 text-white/55" />
-                            <span className="break-words">{userData.department}</span>
+                            <span className="break-words">
+                              {userData.department}
+                            </span>
                           </span>
                         )}
                         {userData?.level && (
                           <span className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white/80">
                             <GraduationCap className="h-3.5 w-3.5 shrink-0 text-white/55" />
-                            <span className="break-words">{userData.level}</span>
+                            <span className="break-words">
+                              {userData.level}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -1193,7 +1201,9 @@ export default function MemberDashboard() {
                       onClick={() => setActiveNav("dpf")}
                       className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0a0a0a] shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
-                      {alreadyLoggedToday ? "Review today’s check-in" : "Start today’s check-in"}
+                      {alreadyLoggedToday
+                        ? "Review today’s check-in"
+                        : "Start today’s check-in"}
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
@@ -1210,7 +1220,9 @@ export default function MemberDashboard() {
 
                     <div className="mt-4 flex items-baseline gap-2">
                       <span className="text-4xl font-semibold tracking-tight text-white">
-                        {isCheckingDpfStatus || dpfStatusError ? "—" : streak ?? 0}
+                        {isCheckingDpfStatus || dpfStatusError
+                          ? "—"
+                          : (streak ?? 0)}
                       </span>
                       <span className="text-sm font-medium text-white/60">
                         {isCheckingDpfStatus
@@ -1315,7 +1327,8 @@ export default function MemberDashboard() {
                   {[
                     {
                       label: "Open Library",
-                      description: "Find a resource for your next study session.",
+                      description:
+                        "Find a resource for your next study session.",
                       icon: <FolderOpen className="h-4 w-4" />,
                       destination: "materials",
                       accent: "bg-slate-100 text-slate-800",
@@ -1341,7 +1354,9 @@ export default function MemberDashboard() {
                       onClick={() => setActiveNav(action.destination)}
                       className="group flex min-w-0 items-start gap-3 rounded-2xl border border-[#edf0f3] bg-[#fafbfc] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#d7dce2] hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]"
                     >
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${action.accent}`}>
+                      <span
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${action.accent}`}
+                      >
                         {action.icon}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -1394,7 +1409,10 @@ export default function MemberDashboard() {
                 Are you sure you want to sign out of your account?
               </p>
               {signOutError && (
-                <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+                <p
+                  role="alert"
+                  className="mt-3 text-xs font-medium text-red-700"
+                >
                   {signOutError}
                 </p>
               )}
