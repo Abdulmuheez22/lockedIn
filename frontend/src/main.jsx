@@ -13,12 +13,7 @@ import Dashboard from "./components/Dashboard.jsx";
 import PulseLoader from "./components/PulseLoader.jsx";
 import NotFoundPage from "./components/NotFoundPage.jsx";
 import AdminDashboard from "./components/dashboards/AdminDashboard.jsx";
-
-if (import.meta.env.DEV) {
-  import("eruda").then(({ default: eruda }) => eruda.init());
-}
-
-
+import ErrorToasts from "./components/ErrorToasts.jsx";
 
 setTimeout(() => {
   console.log(
@@ -57,6 +52,7 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <ErrorToasts />
     </QueryClientProvider>
   </StrictMode>,
 );

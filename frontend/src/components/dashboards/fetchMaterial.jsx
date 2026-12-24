@@ -116,7 +116,7 @@ export default function FetchMaterial() {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto rounded-3xl p-6 sm:p-8">
+    <div className="mx-auto w-full max-w-2xl">
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#575656]">
         <div>
           {/* <h3 className="text-base font-bold text-[#0a0a0a] tracking-tight">Library</h3> */}
@@ -132,17 +132,17 @@ export default function FetchMaterial() {
           <motion.li
             variants={item}
             key={material.id}
-            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 py-4 first:pt-0 last:pb-0 group"
+            className="group grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3.5 py-4 first:pt-0 last:pb-0 sm:flex sm:items-center sm:justify-between"
           >
-            <div className="flex items-start gap-3.5 min-w-0">
+            <div className="col-span-2 flex min-w-0 items-start gap-3.5 sm:flex-1">
               <div className="w-10 h-10 rounded-xl bg-[#fafafa] border border-[#e5e5e5] flex items-center justify-center text-[#0a0a0a] shrink-0 mt-0.5 group-hover:border-[#0a0a0a] transition-colors shadow-xs">
                 <FileIcon />
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#0a0a0a]">
+              <div className="min-w-0 flex-1">
+                <p className="min-w-0 break-words text-sm font-bold leading-5 text-[#0a0a0a] [overflow-wrap:anywhere]">
                   {material.originalName}
                 </p>
-                <p className="mt-1 text-xs text-[#737373] flex items-center gap-1.5 font-medium">
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-[#737373]">
                   <span>{formatFileSize(material.size)}</span>
                   <span>·</span>
                   <span>{new Date(material.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
@@ -153,7 +153,7 @@ export default function FetchMaterial() {
               href={material.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#fafafa] border border-[#e5e5e5] text-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-white hover:border-[#0a0a0a] transition-all shrink-0 self-start sm:self-center shadow-xs"
+              className="col-start-2 inline-flex items-center gap-1.5 justify-self-start rounded-xl border border-[#e5e5e5] bg-[#fafafa] px-3.5 py-2 text-xs font-semibold text-[#0a0a0a] shadow-xs transition-all hover:border-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-white sm:col-auto sm:justify-self-auto sm:self-center"
             >
               <span>Open file</span>
               <ExternalLinkIcon />

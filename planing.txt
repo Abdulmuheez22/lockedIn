@@ -26,7 +26,6 @@ The font is **Lexend**. Your config sets it for both headings and body, and the 
 | Secondary | `#f5f5f5` |
 | Accent | `#737373` |
 
-Two things to watch:
 
 1. **Load the font.** Lexend won't render unless you import it, and you only need the two weights you use:
    ```html
@@ -35,3 +34,5 @@ Two things to watch:
 2. **Put the config under `theme.extend`.** If `fontSize` sits directly under `theme`, it replaces Tailwind's defaults, so `text-lg`, `text-xs` and `text-6xl` stop existing. Under `extend`, yours get added instead. (If you're on Tailwind v4, this goes in CSS with `@theme` rather than `tailwind.config.js`.)
 
 Insight: this palette is light-mode, but your accent `#737373` is just a gray. That's fine for a minimal look, but buttons won't stand out much. Do you want to swap it for the blue or emerald we picked earlier?
+
+

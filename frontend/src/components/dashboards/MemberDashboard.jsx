@@ -152,7 +152,12 @@ function AlreadyLoggedTodayView() {
   );
 }
 
-function MemberProfileSection({ userData, initials }) {
+function MemberProfileSection({
+  userData,
+  initials,
+  onSignOut,
+  isSigningOut,
+}) {
   const upperRole = userData?.role?.charAt(0).toUpperCase() + userData?.role?.slice(1) || "Member";
   const details = [
     {
@@ -257,6 +262,31 @@ function MemberProfileSection({ userData, initials }) {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-5 rounded-[2rem] border border-rose-100 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700">
+            <LogOut className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#0a0a0a]">
+              Sign out of your account
+            </h3>
+            <p className="mt-1 text-xs leading-5 text-[#737373]">
+              End your current session on this device.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSignOut}
+          disabled={isSigningOut}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <LogOut className="h-4 w-4" />
+          {isSigningOut ? "Signing out..." : "Sign out"}
+        </button>
       </section>
     </motion.section>
   );
@@ -633,7 +663,7 @@ export default function MemberDashboard() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#FFFFFF] text-[#050315] flex flex-col md:flex-row font-sans antialiased selection:bg-[#0a0a0a] selection:text-white">
+    <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-[#FFFFFF] text-[#050315] flex flex-col md:flex-row font-sans antialiased selection:bg-[#0a0a0a] selection:text-white">
       {/* ---------- Mobile Header ---------- */}
       <header className="md:hidden flex items-center justify-between px-4 py-3.5 bg-white border-b border-[#eaeaea] sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-3">
@@ -844,10 +874,10 @@ export default function MemberDashboard() {
       </aside>
 
       {/* ---------- Main Content Area (Full Screen Flow) ---------- */}
-      <main className="flex-1 min-w-0 flex flex-col min-h-screen bg-[#FAFAFA]">
+      <main className="flex min-h-screen w-full min-w-0 flex-1 flex-col bg-[#FAFAFA]">
         {/* Desktop Sticky Header */}
-        <header className="hidden md:flex items-center justify-between px-8 py-5 bg-white border-b border-[#eaeaea] sticky top-0 z-20 shadow-xs">
-          <div>
+        <header className="sticky top-0 z-20 hidden flex-wrap items-center justify-between gap-4 border-b border-[#eaeaea] bg-white px-4 py-5 shadow-xs md:flex lg:px-8">
+          <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold text-[#0a0a0a] tracking-tight capitalize">
               {activeNav === "dpf"
                 ? "Daily Performance Form (DPF)"
@@ -876,7 +906,7 @@ export default function MemberDashboard() {
               </p>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setActiveNav("notifications")}
@@ -886,14 +916,14 @@ export default function MemberDashboard() {
               <BellIcon />
               <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#0a0a0a]" />
             </button>
-            <div className="px-3.5 py-2 rounded-xl bg-[#f5f5f5] text-xs font-semibold text-[#0a0a0a] border border-[#e8e8e8]">
+            <div className="hidden rounded-xl border border-[#e8e8e8] bg-[#f5f5f5] px-3.5 py-2 text-xs font-semibold text-[#0a0a0a] xl:block">
               Term: 2026/2027 Session
             </div>
           </div>
         </header>
 
         {/* Dynamic Full Screen Content Container */}
-        <div className="flex-1 space-y-6 p-4 sm:p-8">
+        <div className="min-w-0 w-full flex-1 space-y-6 p-4 sm:p-8">
           {userDataError && (
             <p
               role="alert"
@@ -904,7 +934,7 @@ export default function MemberDashboard() {
           )}
           {activeNav === "dpf" ? (
             <div className="min-h-screen bg-[#FAFAFA] text-[#050315] font-sans antialiased">
-              <main className="mx-auto w-full max-w-5xl px-4 py-8 pb-32 sm:px-8">
+              <main className="mx-auto w-full min-w-0 max-w-5xl py-4 pb-24 sm:py-6 sm:pb-24">
                 {isCheckingDpfStatus ? (
                   <p
                     role="status"
@@ -985,7 +1015,12 @@ export default function MemberDashboard() {
               </p>
             </section>
           ) : activeNav === "profile" ? (
-            <MemberProfileSection userData={userData} initials={initials} />
+            <MemberProfileSection
+              userData={userData}
+              initials={initials}
+              onSignOut={requestSignOutConfirmation}
+              isSigningOut={isSigningOut}
+            />
           ) : activeNav === "tutorial" ? (
             <section className="space-y-5">
               <header>
@@ -1096,23 +1131,104 @@ export default function MemberDashboard() {
           ) : (
             /* ==================== OVERVIEW / DASHBOARD VIEW ==================== */
             <div className="space-y-6">
-              <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-8">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#737373]">
-                  {todayFormatted()}
-                </p>
-                <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#0a0a0a]">
-                  Welcome back, {displayName.split(" ")[0]}
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm text-[#737373]">
-                  Keep your learning momentum going. Check in on today&apos;s
-                  progress, continue your streak, or find a resource to study.
-                </p>
-                <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#525252]">
-                  <span>{userData?.department || "Department not set"}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{userData?.level || "Level not set"}</span>
-                </p>
-              </section>
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                className="relative isolate overflow-hidden rounded-[2rem] bg-[#090d16] px-5 py-6 text-white shadow-[0_24px_70px_-30px_rgba(15,23,42,0.65)] sm:px-8 sm:py-9"
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute -right-24 -top-32 h-80 w-80 rounded-full border border-white/[0.08]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute -right-10 -top-16 h-52 w-52 rounded-full border border-white/[0.08]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute -bottom-36 left-1/3 h-64 w-64 rounded-full bg-cyan-400/[0.07] blur-3xl"
+                />
+
+                <div className="relative grid gap-8 xl:grid-cols-[minmax(0,1fr)_17rem] xl:items-end xl:justify-between">
+                  <div className="min-w-0 max-w-3xl">
+                    <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">
+                      <span aria-hidden="true" className="text-white/35">·</span>
+                      <span className="normal-case tracking-normal text-white/60">
+                        {todayFormatted()}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                      Welcome back,{" "}
+                      <span className="text-white/70">
+                        {displayName.split(" ")[0]}.
+                      </span>
+                    </h2>
+
+                    {/* <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+                      Build steady momentum with a daily check-in, a little
+                      focused study, and a clear plan for what comes next.
+                    </p> */}
+
+                    {(userData?.department || userData?.level) && (
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        {userData?.department && (
+                          <span className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white/80">
+                            <Building2 className="h-3.5 w-3.5 shrink-0 text-white/55" />
+                            <span className="break-words">{userData.department}</span>
+                          </span>
+                        )}
+                        {userData?.level && (
+                          <span className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-xs font-medium text-white/80">
+                            <GraduationCap className="h-3.5 w-3.5 shrink-0 text-white/55" />
+                            <span className="break-words">{userData.level}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav("dpf")}
+                      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0a0a0a] shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                      {alreadyLoggedToday ? "Review today’s check-in" : "Start today’s check-in"}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="w-full rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
+                        Study consistency
+                      </p>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-300/10 text-amber-200 ring-1 ring-amber-200/15">
+                        <Flame className="h-4 w-4" />
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex items-baseline gap-2">
+                      <span className="text-4xl font-semibold tracking-tight text-white">
+                        {isCheckingDpfStatus || dpfStatusError ? "—" : streak ?? 0}
+                      </span>
+                      <span className="text-sm font-medium text-white/60">
+                        {isCheckingDpfStatus
+                          ? "checking"
+                          : dpfStatusError
+                            ? "streak unavailable"
+                            : `${streak === 1 ? "day" : "days"} in a row`}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-xs leading-5 text-white/60">
+                      {dpfStatusError
+                        ? "Your current streak is temporarily unavailable."
+                        : "Small, consistent study sessions add up over time."}
+                    </p>
+                  </div>
+                </div>
+              </motion.section>
 
               {dpfStatusError && (
                 <p
@@ -1123,119 +1239,120 @@ export default function MemberDashboard() {
                 </p>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-[#737373]">
-                      Today&apos;s DPF check-in
-                    </p>
-                    <span className="rounded-xl bg-[#f5f5f5] p-2 text-[#0a0a0a]">
-                      {alreadyLoggedToday ? (
-                        <CheckCircle2 className="h-4 w-4" />
-                      ) : (
-                        <PenLine className="h-4 w-4" />
-                      )}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-xl font-extrabold tracking-tight text-[#0a0a0a]">
-                    {isCheckingDpfStatus
-                      ? "Checking status..."
-                      : dpfStatusError
-                        ? "Unavailable"
-                      : alreadyLoggedToday
-                        ? "Completed"
-                        : "Not submitted"}
-                  </p>
-                  <p className="mt-1 text-xs text-[#737373]">
-                    {dpfStatusError
-                      ? "Your check-in status could not be loaded."
-                      : alreadyLoggedToday
-                        ? "You have recorded today's progress."
-                        : "A short reflection helps you track your learning."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav("dpf")}
-                    className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#0a0a0a] hover:underline"
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.05, ease: "easeOut" }}
+                className="flex min-w-0 flex-col gap-5 rounded-3xl border border-[#e8ebf0] bg-white p-5 shadow-[0_8px_30px_-20px_rgba(15,23,42,0.25)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
+              >
+                <div className="flex min-w-0 items-start gap-4">
+                  <span
+                    className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${
+                      alreadyLoggedToday
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
                   >
-                    {dpfStatusError
-                      ? "Open DPF"
-                      : alreadyLoggedToday
-                        ? "Review DPF"
-                        : "Complete today's DPF"}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="rounded-3xl border border-[#eaeaea] bg-white p-5 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-[#737373]">
-                      Current study streak
+                    {alreadyLoggedToday ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <PenLine className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#737373]">
+                      Daily performance form
                     </p>
-                    <span className="rounded-xl bg-[#f5f5f5] p-2 text-[#0a0a0a]">
-                      <Flame className="h-4 w-4" />
-                    </span>
+                    <h3 className="mt-1 text-lg font-bold tracking-tight text-[#0a0a0a]">
+                      {isCheckingDpfStatus
+                        ? "Checking today’s check-in"
+                        : dpfStatusError
+                          ? "Check-in status unavailable"
+                          : alreadyLoggedToday
+                            ? "You’re all caught up"
+                            : "Make today count"}
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-[#737373]">
+                      {isCheckingDpfStatus
+                        ? "We’re checking your latest progress."
+                        : dpfStatusError
+                          ? "Open the daily form to check your progress or try again."
+                          : alreadyLoggedToday
+                            ? "Your reflection for today has been recorded."
+                            : "Take a few minutes to reflect on your learning today."}
+                    </p>
                   </div>
-                  <p className="mt-4 text-xl font-extrabold tracking-tight text-[#0a0a0a]">
-                    {isCheckingDpfStatus
-                      ? "Checking..."
-                      : dpfStatusError
-                        ? "Unavailable"
-                      : `${streak ?? 0} ${streak === 1 ? "day" : "days"}`}
-                  </p>
-                  <p className="mt-1 text-xs text-[#737373]">
-                    Log daily to keep building consistency.
-                  </p>
                 </div>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav("dpf")}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#e5e7eb] bg-white px-4 py-2.5 text-xs font-bold text-[#0a0a0a] transition hover:border-[#0a0a0a] hover:bg-[#fafafa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a] sm:self-center"
+                >
+                  {alreadyLoggedToday ? "Review check-in" : "Open daily form"}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </motion.section>
 
-              <section className="rounded-3xl border border-[#eaeaea] bg-white p-6 shadow-xs sm:p-7">
-                <div className="mb-5">
-                  <h3 className="text-base font-bold tracking-tight text-[#0a0a0a]">
-                    Quick actions
-                  </h3>
-                  <p className="mt-1 text-xs text-[#737373]">
-                    Jump back into your study tools.
-                  </p>
+              <section className="rounded-3xl border border-[#e8ebf0] bg-white p-5 shadow-[0_8px_30px_-20px_rgba(15,23,42,0.25)] sm:p-7">
+                <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#737373]">
+                      Your workspace
+                    </p>
+                    <h3 className="mt-1 text-lg font-bold tracking-tight text-[#0a0a0a]">
+                      Pick up where you left off
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-[#737373]">
+                      Your learning tools are one step away.
+                    </p>
+                  </div>
+                  <span className="hidden items-center gap-1.5 text-[10px] font-semibold text-[#737373] sm:inline-flex">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Ready when you are
+                  </span>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {[
                     {
                       label: "Open Library",
-                      description: "Browse study materials",
+                      description: "Find a resource for your next study session.",
                       icon: <FolderOpen className="h-4 w-4" />,
                       destination: "materials",
+                      accent: "bg-slate-100 text-slate-800",
                     },
                     {
                       label: "View Analytics",
-                      description: "Review your learning trends",
+                      description: "See patterns in your study and progress.",
                       icon: <TrendingUpIcon />,
                       destination: "analytics",
+                      accent: "bg-indigo-50 text-indigo-700",
                     },
                     {
                       label: "Upload Material",
-                      description: "Add a resource to your library",
+                      description: "Share a useful resource with the circle.",
                       icon: <BookOpen className="h-4 w-4" />,
                       destination: "upload materials",
+                      accent: "bg-emerald-50 text-emerald-700",
                     },
                   ].map((action) => (
                     <button
                       key={action.destination}
                       type="button"
                       onClick={() => setActiveNav(action.destination)}
-                      className="flex items-start gap-3 rounded-2xl border border-[#eaeaea] bg-[#fafafa] p-4 text-left transition-colors hover:border-[#a3a3a3] hover:bg-white"
+                      className="group flex min-w-0 items-start gap-3 rounded-2xl border border-[#edf0f3] bg-[#fafbfc] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#d7dce2] hover:bg-white hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]"
                     >
-                      <span className="rounded-xl border border-[#e5e5e5] bg-white p-2 text-[#0a0a0a]">
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${action.accent}`}>
                         {action.icon}
                       </span>
-                      <span>
+                      <span className="min-w-0 flex-1">
                         <span className="block text-xs font-bold text-[#0a0a0a]">
                           {action.label}
                         </span>
-                        <span className="mt-1 block text-[11px] text-[#737373]">
+                        <span className="mt-1 block text-[11px] leading-5 text-[#737373]">
                           {action.description}
                         </span>
                       </span>
+                      <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-[#a3a3a3] transition group-hover:translate-x-0.5 group-hover:text-[#0a0a0a]" />
                     </button>
                   ))}
                 </div>

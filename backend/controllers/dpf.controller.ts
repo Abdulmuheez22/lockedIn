@@ -186,7 +186,6 @@ export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
 
     const [requestingUser] = await db
       .select({
-        role: usersTable.role,
         level: usersTable.level,
       })
       .from(usersTable)
@@ -209,17 +208,14 @@ export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
       .from(dpfTable)
       .innerJoin(usersTable, eq(dpfTable.userId, usersTable.id));
 
-    const entries =
-      requestingUser.role === "admin"
-        ? await leaderboardQuery.orderBy(desc(dpfTable.entryDate))
-        : await leaderboardQuery
-            .where(
-              and(
-                eq(usersTable.role, "member"),
-                eq(usersTable.level, requestingUser.level),
-              ),
-            )
-            .orderBy(desc(dpfTable.entryDate));
+    const entries = await leaderboardQuery
+      .where(
+        and(
+          eq(usersTable.role, "member"),
+          eq(usersTable.level, requestingUser.level),
+        ),
+      )
+      .orderBy(desc(dpfTable.entryDate));
 
     return res.status(200).json({ entries });
   } catch (error) {

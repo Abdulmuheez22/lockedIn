@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
+  ChevronDown,
   Clock3,
+  GraduationCap,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -99,6 +101,7 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [expandedLevel, setExpandedLevel] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -162,6 +165,34 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
         groups.get(date).push(entry);
       });
     return [...groups.entries()];
+  }, [entries]);
+  const levelGroups = useMemo(() => {
+    const groups = new Map();
+    entries.forEach((entry) => {
+      const level =
+        typeof entry.level === "string" && entry.level.trim()
+          ? entry.level.trim()
+          : "Level not set";
+      if (!groups.has(level)) groups.set(level, []);
+      groups.get(level).push(entry);
+    });
+
+    return [...groups.entries()]
+      .map(([level, levelEntries]) => ({
+        level,
+        entries: levelEntries,
+        memberCount: new Set(levelEntries.map((entry) => entry.userId)).size,
+        totalMinutes: levelEntries.reduce(
+          (total, entry) => total + (Number(entry.studyMinutes) || 0),
+          0,
+        ),
+      }))
+      .sort((a, b) =>
+        a.level.localeCompare(b.level, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      );
   }, [entries]);
 
   if (loading) {
@@ -270,6 +301,196 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
           emptyText="No understanding data yet."
         />
       </div> */}
+
+      {view === "general" && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600">
+                Academic breakdown
+              </p>
+              <h3 className="mt-1 text-xl font-bold tracking-tight text-[#0a0a0a]">
+                Analytics by level
+              </h3>
+              <p className="mt-1 max-w-2xl text-sm leading-5 text-[#737373]">
+                Compare participation and study time across levels. Expand a
+                level to review its submitted check-ins.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]">
+              <GraduationCap className="h-4 w-4 text-indigo-600" />
+              {levelGroups.length}{" "}
+              {levelGroups.length === 1 ? "level tracked" : "levels tracked"}
+            </span>
+          </div>
+
+          {levelGroups.length ? (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {levelGroups.map((group, index) => {
+                const isExpanded = expandedLevel === group.level;
+                const levelDetailsId = `level-analytics-${index}`;
+                const accentClasses = [
+                  "border-t-indigo-500",
+                  "border-t-cyan-500",
+                  "border-t-emerald-500",
+                  "border-t-amber-500",
+                ];
+
+                return (
+                  <article
+                    key={group.level}
+                    className={`min-w-0 overflow-hidden rounded-2xl border border-[#e8ebf0] border-t-4 bg-white shadow-[0_8px_30px_-20px_rgba(15,23,42,0.28)] ${
+                      accentClasses[index % accentClasses.length]
+                    }`}
+                  >
+                    <div className="p-4 sm:p-5">
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+                            <GraduationCap className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#737373]">
+                              Level analytics
+                            </p>
+                            <h4 className="mt-0.5 break-words text-base font-bold tracking-tight text-[#0a0a0a]">
+                              {group.level}
+                            </h4>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#f5f6f8] px-2.5 py-1 text-[10px] font-semibold text-[#525252]">
+                          {group.entries.length}{" "}
+                          {group.entries.length === 1 ? "entry" : "entries"}
+                        </span>
+                      </div>
+
+                      <div className="mt-5 grid grid-cols-3 gap-2">
+                        {[
+                          {
+                            label: "Members",
+                            value: group.memberCount,
+                          },
+                          {
+                            label: "Submissions",
+                            value: group.entries.length,
+                          },
+                          {
+                            label: "Study time",
+                            value: formatDuration(group.totalMinutes),
+                          },
+                        ].map((metric) => (
+                          <div
+                            key={metric.label}
+                            className="min-w-0 rounded-xl border border-[#edf0f3] bg-[#fafbfc] px-2.5 py-3 sm:px-3"
+                          >
+                            <p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#737373] sm:text-[10px]">
+                              {metric.label}
+                            </p>
+                            <p className="mt-1 break-words text-sm font-bold tabular-nums text-[#0a0a0a] sm:text-base">
+                              {metric.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={levelDetailsId}
+                        onClick={() =>
+                          setExpandedLevel(isExpanded ? "" : group.level)
+                        }
+                        className="mt-4 inline-flex min-h-10 w-full items-center justify-between rounded-xl border border-[#e5e7eb] px-3.5 py-2.5 text-xs font-semibold text-[#404040] transition hover:border-indigo-200 hover:bg-indigo-50/60 hover:text-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      >
+                        <span>
+                          {isExpanded ? "Hide level details" : "Expand level details"}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform ${
+                            isExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div
+                        id={levelDetailsId}
+                        className="border-t border-[#edf0f3] bg-[#fafbfc] p-4 sm:p-5"
+                      >
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h5 className="text-xs font-bold text-[#262626]">
+                            Submitted check-ins
+                          </h5>
+                          <span className="text-[10px] font-medium text-[#737373]">
+                            Most recent first
+                          </span>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {group.entries.map((entry) => (
+                            <article
+                              key={entry.id}
+                              className="min-w-0 rounded-xl border border-[#e8ebf0] bg-white p-3.5"
+                            >
+                              <div className="flex min-w-0 items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="break-words text-xs font-bold text-[#0a0a0a]">
+                                    {entry.memberName || "Member"}
+                                  </p>
+                                  <p className="mt-1 break-words text-[10px] leading-4 text-[#737373]">
+                                    {formatDate(entry.entryDate)}
+                                    {entry.department
+                                      ? ` · ${entry.department}`
+                                      : ""}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold tabular-nums text-slate-700">
+                                  {formatDuration(entry.studyMinutes)}
+                                </span>
+                              </div>
+                              <div className="mt-3 flex flex-wrap gap-1.5">
+                                {entry.focusLevel && (
+                                  <span className="rounded-full bg-indigo-50 px-2 py-1 text-[9px] font-semibold text-indigo-700">
+                                    Focus: {entry.focusLevel}
+                                  </span>
+                                )}
+                                {entry.understanding && (
+                                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">
+                                    Understanding: {entry.understanding}
+                                  </span>
+                                )}
+                              </div>
+                              {Array.isArray(entry.coursesStudied) &&
+                                entry.coursesStudied.length > 0 && (
+                                  <p className="mt-3 break-words text-[10px] leading-4 text-[#525252]">
+                                    <span className="font-semibold text-[#262626]">
+                                      Studied:
+                                    </span>{" "}
+                                    {entry.coursesStudied.join(", ")}
+                                  </p>
+                                )}
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#dfe3e8] bg-white px-5 py-10 text-center">
+              <GraduationCap className="mx-auto h-8 w-8 text-[#a3a3a3]" />
+              <p className="mt-3 text-sm font-semibold text-[#404040]">
+                No level analytics yet
+              </p>
+              <p className="mt-1 text-xs text-[#737373]">
+                Level breakdowns will appear once members submit a DPF.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
 
       {view === "general" && (
         <section className="overflow-hidden rounded-2xl border border-[#eaeaea] bg-white">
