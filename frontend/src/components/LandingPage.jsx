@@ -189,9 +189,9 @@ function ProductPreview() {
     { label: "Notes summarized", value: "Done" },
   ];
   const leaders = [
-    { rank: 1, initials: "KV", name: "K. Victory", points: "1,240" },
-    { rank: 2, initials: "MA", name: "M. Abdulmuheez", points: "1,105" },
-    { rank: 3, initials: "BJ", name: "B. Jaid", points: "980" },
+    { rank: 1, initials: "AO", name: "A. Okafor", points: "1,240" },
+    { rank: 2, initials: "SM", name: "S. Mensah", points: "1,105" },
+    { rank: 3, initials: "JK", name: "J. Kim", points: "980" },
   ];
   const points = "10,50 56.7,34 103.3,43 150,27 196.7,38.5 243.3,20.5 290,32";
   const area =
@@ -757,7 +757,7 @@ function Footer() {
       </div>
       <div className="border-t border-neutral-100">
         <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-neutral-400 sm:px-6">
-          © 2027 Locked In Circle
+          © {new Date().getFullYear()} Locked In Circle
         </p>
       </div>
     </footer>
