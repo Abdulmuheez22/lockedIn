@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import "./index.css";
 import App from "./App.jsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import LandingPage from "./components/LandingPage.jsx";
 import SignupForm from "./components/SignupForm.jsx"
 import OtpVerification from "./components/OtpVerification.jsx";
 import SignIn from "./components/SignIn.jsx";
@@ -31,18 +32,20 @@ const queryClient = new QueryClient();
 const router = createBrowserRouter([
   {
     path: "/",
+    element: <LandingPage />,
+  },
+  {
     element: <App />,
     children: [
-      { index: true, element: <SignIn /> },
-      { path: "register", element: <SignupForm /> },
-      { path: "signin", element: <SignIn /> },
-      { path: "login", element: <SignIn />  },
-      { path: "forgot-password", element: <ForgotPassword /> },
-      { path: "OtpVerification", element: <OtpVerification /> },
-      { path: "otp-verification", element: <OtpVerification /> },
-      { path: "dashboard", element: <Dashboard /> },
-      { path: "adminDashboard", element: <AdminDashboard /> },
-      { path: "loading", element: <PulseLoader /> },
+      { path: "/register", element: <SignupForm /> },
+      { path: "/signin", element: <SignIn /> },
+      { path: "/login", element: <SignIn /> },
+      { path: "/forgot-password", element: <ForgotPassword /> },
+      { path: "/OtpVerification", element: <OtpVerification /> },
+      { path: "/otp-verification", element: <OtpVerification /> },
+      { path: "/dashboard", element: <Dashboard /> },
+      { path: "/adminDashboard", element: <AdminDashboard /> },
+      { path: "/loading", element: <PulseLoader /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

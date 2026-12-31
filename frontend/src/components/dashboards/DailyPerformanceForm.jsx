@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
+  ArrowLeft,
+  ArrowRight,
   BatteryLow,
   BellRing,
   BookOpen,
@@ -22,6 +24,8 @@ import {
   Target,
   UserRound,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { getDpfProgress } from "../../utils/dpfFormUtils.js";
 
@@ -86,6 +90,53 @@ const DURATION_PRESETS = [
 const selectClass =
   "mt-1.5 w-full rounded-xl border border-[#e5e5e5] bg-white px-3 py-2.5 text-sm text-[#262626] outline-none transition focus:border-[#0a0a0a] focus:ring-4 focus:ring-[#0a0a0a]/10";
 const labelClass = "text-xs font-semibold text-[#404040]";
+
+const DPF_STEPS = [
+  {
+    label: "Study",
+    title: "Your study session",
+    description: "Start with the time you spent and what you studied.",
+    fields: ["studyMinutes", "coursesStudied"],
+  },
+  {
+    label: "Approach",
+    title: "How you studied",
+    description: "Choose the methods and techniques you used today.",
+    fields: ["studyMethods", "studyTechniques"],
+  },
+  {
+    label: "Check-in",
+    title: "How it felt",
+    description: "A quick check-in helps you understand your study session.",
+    fields: ["focusLevel", "emotionalState", "understanding", "challengeFaced"],
+  },
+  {
+    label: "Reflect",
+    title: "Reflect and reset",
+    description: "Capture a win and choose one thing to improve.",
+    fields: ["whatWentWell", "whatToImprove"],
+  },
+];
+
+const isDpfFieldComplete = (field, form) => {
+  const value = form[field];
+  if (field === "studyMinutes") {
+    return (
+      Number.isInteger(Number(value)) &&
+      Number(value) >= 1 &&
+      Number(value) <= 1440
+    );
+  }
+  if (Array.isArray(value)) return value.length > 0;
+  return Boolean(value?.trim());
+};
+
+const getStepProgress = (step, form) => {
+  const completed = step.fields.filter((field) =>
+    isDpfFieldComplete(field, form),
+  ).length;
+  return { completed, total: step.fields.length };
+};
 
 function ChoiceChips({ label, helper, options, value, onChange, multi = false }) {
   const isSelected = (option) =>
@@ -201,9 +252,14 @@ function DpfSubmissionForm({
   submitLabel,
 }) {
   const [topicInput, setTopicInput] = useState("");
+  const [activeStep, setActiveStep] = useState(0);
+  const [stepError, setStepError] = useState("");
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const shouldReduceMotion = useReducedMotion();
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
     onChange?.(key, value);
+    setStepError("");
   };
   const addTopic = () => {
     const topic = topicInput.trim();
@@ -213,192 +269,333 @@ function DpfSubmissionForm({
     setTopicInput("");
   };
   const progress = getDpfProgress(form);
+  const step = DPF_STEPS[activeStep];
+  const stepProgress = getStepProgress(step, form);
+  const isStepComplete = stepProgress.completed === stepProgress.total;
+
+  const playStepSound = () => {
+    if (!soundEnabled || typeof window.AudioContext !== "function") return;
+    const audioContext = new window.AudioContext();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const now = audioContext.currentTime;
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(660, now);
+    gain.gain.setValueAtTime(0.025, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.onended = () => {
+      void audioContext.close();
+    };
+    oscillator.start(now);
+    oscillator.stop(now + 0.12);
+  };
+
+  const continueToNextStep = () => {
+    if (!isStepComplete) {
+      setStepError("Complete the required items in this step to continue.");
+      return;
+    }
+    setStepError("");
+    setActiveStep((current) => Math.min(current + 1, DPF_STEPS.length - 1));
+    playStepSound();
+  };
+
+  const handleFormSubmit = (event) => {
+    if (activeStep !== DPF_STEPS.length - 1 || progress.percentage < 100) {
+      event.preventDefault();
+      if (progress.percentage < 100) {
+        const firstIncompleteStep = DPF_STEPS.findIndex(
+          (item) => getStepProgress(item, form).completed < item.fields.length,
+        );
+        if (firstIncompleteStep >= 0) setActiveStep(firstIncompleteStep);
+      }
+      return;
+    }
+    onSubmit(event);
+  };
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 sm:space-y-5">
+    <form onSubmit={handleFormSubmit} className="space-y-4 sm:space-y-5">
       <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <p className="text-sm font-bold text-[#0a0a0a]">Study time</p>
-        <p className="mt-1 text-xs text-[#737373]">
-          Total focused minutes logged today
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {DURATION_PRESETS.map(([minutes, label]) => {
-            const selected = Number(form.studyMinutes) === minutes;
-            return (
-              <button
-                type="button"
-                key={minutes}
-                onClick={() => update("studyMinutes", String(minutes))}
-                aria-pressed={selected}
-                className={`rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-semibold transition ${
-                  selected
-                    ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
-                    : "border-[#e5e5e5] bg-[#fafafa] text-[#737373] hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        {/* <label className={`${labelClass} mt-4 block max-w-xs`}>
-          Or enter exact minutes
-          <input
-            type="number"
-            min="1"
-            max="1440"
-            step="1"
-            value={form.studyMinutes}
-            onChange={(event) => update("studyMinutes", event.target.value)}
-            className={selectClass}
-            placeholder="e.g. 75"
-          />
-        </label> */}
-      </section>
-
-      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <div>
-          <p className={labelClass}>Courses / topics studied *</p>
-          <p className="mt-1 text-[11px] text-[#737373]">
-            Press Enter or Add topic to create a tag
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {form.coursesStudied.map((topic) => (
-            <button
-              type="button"
-              key={topic}
-              onClick={() =>
-                update(
-                  "coursesStudied",
-                  form.coursesStudied.filter((item) => item !== topic),
-                )
-              }
-              className="rounded-full border border-[#e5e5e5] bg-[#fafafa] px-3 py-1.5 text-xs font-semibold text-[#404040] hover:border-[#0a0a0a]"
-              aria-label={`Remove ${topic}`}
-            >
-              {topic} <span aria-hidden="true">×</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            value={topicInput}
-            onChange={(event) => setTopicInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addTopic();
-              }
-            }}
-            className={selectClass}
-            placeholder="Type a course or topic"
-            aria-label="Course or topic"
-          />
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[#0a0a0a]">
+              Step {activeStep + 1} of {DPF_STEPS.length}
+            </p>
+            <p className="mt-1 text-xs text-[#737373]">
+              {stepProgress.completed} of {stepProgress.total} required items
+              complete
+            </p>
+          </div>
           <button
             type="button"
-            onClick={addTopic}
-            className="m-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-2 text-xs font-semibold text-white transition hover:bg-[#262626]"
+            onClick={() => setSoundEnabled((enabled) => !enabled)}
+            aria-label={soundEnabled ? "Mute step sound" : "Enable step sound"}
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? "Mute step sound" : "Enable step sound"}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-[#e5e5e5] px-3 text-xs font-semibold text-[#525252] transition hover:border-[#0a0a0a] hover:text-[#0a0a0a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add topic
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              Sound {soundEnabled ? "on" : "off"}
+            </span>
           </button>
         </div>
-      </section>
-
-      <ChoiceChips
-        label="Study methods"
-        helper="Select all methods used today"
-        options={STUDY_METHODS}
-        value={form.studyMethods}
-        onChange={(value) => update("studyMethods", value)}
-        multi
-      />
-      <ChoiceChips
-        label="Study techniques"
-        helper="Select all techniques used today"
-        options={STUDY_TECHNIQUES}
-        value={form.studyTechniques}
-        onChange={(value) => update("studyTechniques", value)}
-        multi
-      />
-      <OptionCards
-        label="Focus level"
-        options={FOCUS_LEVELS}
-        value={form.focusLevel}
-        onChange={(value) => update("focusLevel", value)}
-        gridClass="grid-cols-1 sm:grid-cols-3"
-      />
-      <OptionCards
-        label="Emotional state"
-        options={EMOTIONAL_STATES}
-        value={form.emotionalState}
-        onChange={(value) => update("emotionalState", value)}
-        gridClass="grid-cols-2 sm:grid-cols-3"
-      />
-      <OptionCards
-        label="Understanding"
-        options={UNDERSTANDING_LEVELS}
-        value={form.understanding}
-        onChange={(value) => update("understanding", value)}
-        gridClass="grid-cols-2 sm:grid-cols-4"
-      />
-      <ChoiceChips
-        label="Biggest challenge faced"
-        options={CHALLENGES}
-        value={form.challengeFaced}
-        onChange={(value) => update("challengeFaced", value)}
-      />
-
-      <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
-        <div>
-          <h3 className="text-sm font-bold text-[#0a0a0a]">Reflect and reset</h3>
-          <p className="mt-1 text-xs text-[#737373]">
-            Notice your wins, then choose one thing to carry forward.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>
-            What went well? *
-            <textarea
-              required
-              maxLength={5000}
-              value={form.whatWentWell}
-              onChange={(event) => update("whatWentWell", event.target.value)}
-              className={`${selectClass} min-h-28 resize-y`}
-              placeholder="Reflect on a positive part of your study session"
-            />
-          </label>
-          <label className={labelClass}>
-            What will you improve? *
-            <textarea
-              required
-              maxLength={5000}
-              value={form.whatToImprove}
-              onChange={(event) => update("whatToImprove", event.target.value)}
-              className={`${selectClass} min-h-28 resize-y`}
-              placeholder="Note one area to improve"
-            />
-          </label>
-        </div>
-        <label className={`${labelClass} block`}>
-          Plan for tomorrow{" "}
-          <span className="font-normal text-[#a3a3a3]">(optional)</span>
-          <textarea
-            maxLength={5000}
-            value={form.nextDayPlan}
-            onChange={(event) => update("nextDayPlan", event.target.value)}
-            className={`${selectClass} min-h-24 resize-y`}
-            placeholder="What will you focus on next?"
+        <ol
+          aria-label="DPF steps"
+          className="mt-5 grid grid-cols-4 gap-2"
+        >
+          {DPF_STEPS.map((item, index) => {
+            const isCurrent = index === activeStep;
+            const isComplete = getStepProgress(item, form).completed === item.fields.length;
+            return (
+              <li
+                key={item.label}
+                aria-current={isCurrent ? "step" : undefined}
+                className="min-w-0"
+              >
+                <div
+                  className={`h-1.5 rounded-full transition-colors ${
+                    isComplete || isCurrent ? "bg-[#0a0a0a]" : "bg-[#e5e5e5]"
+                  }`}
+                />
+                <p
+                  className={`mt-2 truncate text-[10px] font-semibold sm:text-xs ${
+                    isCurrent ? "text-[#0a0a0a]" : "text-[#737373]"
+                  }`}
+                >
+                  {index + 1}. {item.label}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+        <div
+          role="progressbar"
+          aria-label="Overall DPF completion"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress.percentage}
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#f0f0f0]"
+        >
+          <div
+            className="h-full rounded-full bg-[#0a0a0a] transition-[width] duration-300"
+            style={{ width: `${progress.percentage}%` }}
           />
-        </label>
+        </div>
       </section>
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <motion.section
+        key={activeStep}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+        aria-labelledby="dpf-step-title"
+        className="space-y-4"
+      >
+        <div>
+          <h3
+            id="dpf-step-title"
+            className="text-lg font-bold tracking-tight text-[#0a0a0a]"
+          >
+            {step.title}
+          </h3>
+          <p className="mt-1 text-sm text-[#737373]">{step.description}</p>
+        </div>
+
+        {activeStep === 0 && (
+          <>
+            <section className="rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+              <p className="text-sm font-bold text-[#0a0a0a]">Study time *</p>
+              <p className="mt-1 text-xs text-[#737373]">
+                Total focused minutes logged today
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {DURATION_PRESETS.map(([minutes, label]) => {
+                  const selected = Number(form.studyMinutes) === minutes;
+                  return (
+                    <button
+                      type="button"
+                      key={minutes}
+                      onClick={() => update("studyMinutes", String(minutes))}
+                      aria-pressed={selected}
+                      className={`min-h-11 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-semibold transition ${
+                        selected
+                          ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
+                          : "border-[#e5e5e5] bg-[#fafafa] text-[#737373] hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+              <div>
+                <p className={labelClass}>Courses / topics studied *</p>
+                <p className="mt-1 text-[11px] text-[#737373]">
+                  Press Enter or Add topic to create a tag
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {form.coursesStudied.map((topic) => (
+                  <button
+                    type="button"
+                    key={topic}
+                    onClick={() =>
+                      update(
+                        "coursesStudied",
+                        form.coursesStudied.filter((item) => item !== topic),
+                      )
+                    }
+                    className="min-h-11 rounded-full border border-[#e5e5e5] bg-[#fafafa] px-3 py-1.5 text-xs font-semibold text-[#404040] hover:border-[#0a0a0a]"
+                    aria-label={`Remove ${topic}`}
+                  >
+                    {topic} <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={topicInput}
+                  onChange={(event) => setTopicInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addTopic();
+                    }
+                  }}
+                  className={selectClass}
+                  placeholder="Type a course or topic"
+                  aria-label="Course or topic"
+                />
+                <button
+                  type="button"
+                  onClick={addTopic}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0a0a0a] px-3 text-xs font-semibold text-white transition hover:bg-[#262626]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add topic
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+
+        {activeStep === 1 && (
+          <>
+            <ChoiceChips
+              label="Study methods"
+              helper="Select all methods used today"
+              options={STUDY_METHODS}
+              value={form.studyMethods}
+              onChange={(value) => update("studyMethods", value)}
+              multi
+            />
+            <ChoiceChips
+              label="Study techniques"
+              helper="Select all techniques used today"
+              options={STUDY_TECHNIQUES}
+              value={form.studyTechniques}
+              onChange={(value) => update("studyTechniques", value)}
+              multi
+            />
+          </>
+        )}
+
+        {activeStep === 2 && (
+          <>
+            <OptionCards
+              label="Focus level"
+              options={FOCUS_LEVELS}
+              value={form.focusLevel}
+              onChange={(value) => update("focusLevel", value)}
+              gridClass="grid-cols-1 sm:grid-cols-3"
+            />
+            <OptionCards
+              label="Emotional state"
+              options={EMOTIONAL_STATES}
+              value={form.emotionalState}
+              onChange={(value) => update("emotionalState", value)}
+              gridClass="grid-cols-2 sm:grid-cols-3"
+            />
+            <OptionCards
+              label="Understanding"
+              options={UNDERSTANDING_LEVELS}
+              value={form.understanding}
+              onChange={(value) => update("understanding", value)}
+              gridClass="grid-cols-2 sm:grid-cols-4"
+            />
+            <ChoiceChips
+              label="Biggest challenge faced"
+              options={CHALLENGES}
+              value={form.challengeFaced}
+              onChange={(value) => update("challengeFaced", value)}
+            />
+          </>
+        )}
+
+        {activeStep === 3 && (
+          <section className="space-y-4 rounded-2xl border border-[#eaeaea] bg-white p-5 shadow-sm sm:p-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>
+                What went well? *
+                <textarea
+                  required
+                  maxLength={5000}
+                  value={form.whatWentWell}
+                  onChange={(event) => update("whatWentWell", event.target.value)}
+                  className={`${selectClass} min-h-28 resize-y`}
+                  placeholder="Reflect on a positive part of your study session"
+                />
+              </label>
+              <label className={labelClass}>
+                What will you improve? *
+                <textarea
+                  required
+                  maxLength={5000}
+                  value={form.whatToImprove}
+                  onChange={(event) => update("whatToImprove", event.target.value)}
+                  className={`${selectClass} min-h-28 resize-y`}
+                  placeholder="Note one area to improve"
+                />
+              </label>
+            </div>
+            <label className={`${labelClass} block`}>
+              Plan for tomorrow{" "}
+              <span className="font-normal text-[#a3a3a3]">(optional)</span>
+              <textarea
+                maxLength={5000}
+                value={form.nextDayPlan}
+                onChange={(event) => update("nextDayPlan", event.target.value)}
+                className={`${selectClass} min-h-24 resize-y`}
+                placeholder="What will you focus on next?"
+              />
+            </label>
+          </section>
+        )}
+
+        {stepError && (
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            {stepError}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </motion.section>
+
       <div className="rounded-2xl bg-[#0a0a0a] p-5 text-white shadow-lg sm:p-6">
         <div className="mb-4">
           <div className="flex items-center justify-between gap-3 text-xs">
@@ -419,27 +616,52 @@ function DpfSubmissionForm({
             />
           </div>
         </div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-bold">Ready to close out today?</p>
-            <p className="mt-1 text-xs text-white/65">
-              Take a final look at your reflection before saving it.
-            </p>
-          </div>
-          <button
-            type="submit"
-            disabled={submitting || progress.percentage < 100}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#0a0a0a] transition hover:bg-[#f0f0f0] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs font-medium text-white/65">
+            {activeStep === DPF_STEPS.length - 1
+              ? "Your check-in is ready when all required items are complete."
+              : "Your answers are saved as you go."}
+          </p>
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            {activeStep > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStepError("");
+                  setActiveStep((current) => Math.max(current - 1, 0));
+                }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </button>
             )}
-            {submitting ? "Submitting..." : submitLabel}
-          </button>
+            {activeStep < DPF_STEPS.length - 1 ? (
+              <button
+                type="button"
+                onClick={continueToNextStep}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#0a0a0a] transition hover:bg-[#f0f0f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                Continue
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={submitting || progress.percentage < 100}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#0a0a0a] transition hover:bg-[#f0f0f0] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                {submitting ? "Submitting..." : submitLabel}
+              </button>
+            )}
+          </div>
         </div>
-        {progress.percentage < 100 && (
+        {progress.percentage < 100 && activeStep === DPF_STEPS.length - 1 && (
           <p className="mt-3 text-center text-xs font-medium text-white/65">
             {progress.completed} of {progress.total} required items complete.
           </p>

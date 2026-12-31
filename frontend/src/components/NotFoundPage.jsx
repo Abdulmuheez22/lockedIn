@@ -75,7 +75,7 @@ export default function NotFoundPage() {
               whileTap={{ scale: 0.98 }}
               className="w-full py-3.5 rounded-xl bg-[#0a0a0a] text-white text-[15px] font-semibold flex items-center justify-center gap-2.5 shadow-lg shadow-[#0a0a0a]/20 hover:bg-[#1f1f1f] transition-colors cursor-pointer"
             >
-              <span>Back to Dashboard</span>
+              <span>Back to home</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>

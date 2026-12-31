@@ -1,1 +1,42 @@
   @import "tailwindcss";
+
+  @theme {
+    --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @keyframes lic-orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes lic-orbit-reverse {
+    to {
+      transform: rotate(-360deg);
+    }
+  }
+
+  .lic-ring {
+    transform-origin: center;
+    animation: lic-orbit 48s linear infinite;
+  }
+
+  .lic-ring-rev {
+    transform-origin: center;
+    animation: lic-orbit-reverse 64s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    .lic-ring,
+    .lic-ring-rev {
+      animation: none;
+    }
+  }

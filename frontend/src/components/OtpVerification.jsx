@@ -122,7 +122,7 @@ export default function OtpVerification() {
   const expectedCode = params.get("code"); // demo only — verify server-side in production
 
   const handleChangeEmail = () => {
-    navigate("/", {
+    navigate("/signin", {
       state: {
         accountData: {
           ...accountData,
