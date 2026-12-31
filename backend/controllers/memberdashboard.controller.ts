@@ -21,6 +21,7 @@ export const fetchUserData = async (req: Request, res: Response) => {
     }
 
     const frontendUserData = {
+      id: user.id,
       fullname: user.fullName,
       email: user.email,
       role: user.role,

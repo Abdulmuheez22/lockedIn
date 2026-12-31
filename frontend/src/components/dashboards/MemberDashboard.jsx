@@ -1129,7 +1129,10 @@ export default function MemberDashboard() {
           ) : activeNav === "analytics" ? (
             <MemberAnalyticsDashboard userData={userData} />
           ) : activeNav === "leaderboard" ? (
-            <LeaderboardDashboard userLevel={userData?.level} />
+            <LeaderboardDashboard
+              userLevel={userData?.level}
+              currentUserId={userData?.id}
+            />
           ) : (
             /* ==================== OVERVIEW / DASHBOARD VIEW ==================== */
             <div className="space-y-6">

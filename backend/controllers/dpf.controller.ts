@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { dpfSchema } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
 import { dpfTable, usersTable } from "../src/db/schema.js";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 
 const getTodayEntryDate = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
@@ -146,6 +146,13 @@ export const fetchAllDpfAnalyticsHandler = async (
       .select({ total: sql<number>`count(*)::int` })
       .from(usersTable);
 
+    const levels = await db
+      .select({ level: usersTable.level })
+      .from(usersTable)
+      .where(eq(usersTable.role, "member"))
+      .groupBy(usersTable.level)
+      .orderBy(usersTable.level);
+
     const entries = await db
       .select({
         id: dpfTable.id,
@@ -170,6 +177,7 @@ export const fetchAllDpfAnalyticsHandler = async (
 
     return res.status(200).json({
       entries,
+      levels: levels.map((item) => item.level),
       totalMembers: memberCount?.total ?? 0,
     });
   } catch (error) {
@@ -211,7 +219,10 @@ export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
     const entries = await leaderboardQuery
       .where(
         and(
-          eq(usersTable.role, "member"),
+          or(
+            eq(usersTable.role, "member"),
+            eq(usersTable.id, req.userId),
+          ),
           eq(usersTable.level, requestingUser.level),
         ),
       )

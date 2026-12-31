@@ -764,7 +764,11 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <div
+          className={`mx-auto w-full min-w-0 space-y-6 p-4 sm:p-6 lg:p-8 ${
+            activeTab === "general-analytics" ? "max-w-none" : "max-w-[1440px]"
+          }`}
+        >
           {loadError && (
             <div
               role="alert"
@@ -1130,7 +1134,10 @@ export default function AdminDashboard() {
               )}
 
               {activeTab === "leaderboard" && (
-                <LeaderboardDashboard userLevel={user?.level} />
+                <LeaderboardDashboard
+                  userLevel={user?.level}
+                  currentUserId={user?.id}
+                />
               )}
 
               {activeTab === "library" && (

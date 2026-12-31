@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Flame, RefreshCw } from "lucide-react";
+import { Crown, Flame, Medal, RefreshCw } from "lucide-react";
 import { fetchLeaderboardEntries } from "../../services/api.services.js";
 import {
   calculateUserPoints,
@@ -16,15 +16,44 @@ const formatDuration = (minutes = 0) => {
   return `${remainder}m`;
 };
 
-const formatDate = (date) => {
-  if (!date) return "—";
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${String(date).slice(0, 10)}T00:00:00Z`));
-};
+const PODIUM_BADGE_STYLES = [
+  "h-11 w-11 border-amber-300 bg-gradient-to-br from-amber-100 via-amber-300 to-amber-600 text-amber-950 shadow-[0_6px_18px_rgba(217,119,6,0.32)] ring-2 ring-amber-200/70",
+  "h-10 w-10 border-slate-300 bg-gradient-to-br from-slate-50 via-slate-200 to-slate-400 text-slate-800 shadow-[0_5px_14px_rgba(100,116,139,0.25)]",
+  "h-10 w-10 border-orange-300 bg-gradient-to-br from-orange-100 via-orange-300 to-amber-700 text-orange-950 shadow-[0_5px_14px_rgba(194,65,12,0.25)]",
+];
+const PODIUM_ROW_STYLES = [
+  "bg-amber-50/50 hover:bg-amber-50",
+  "bg-slate-50/50 hover:bg-slate-50",
+  "bg-orange-50/40 hover:bg-orange-50/70",
+];
+
+function RankBadge({ rank }) {
+  const PodiumIcon = rank === 1 ? Crown : Medal;
+
+  if (rank > 3) {
+    return (
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f5f5f5] text-xs font-bold tabular-nums text-[#0a0a0a]">
+        {rank}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      aria-label={`Rank ${rank}`}
+      className={`relative grid place-items-center rounded-2xl border ${PODIUM_BADGE_STYLES[rank - 1]}`}
+    >
+      <PodiumIcon
+        className={rank === 1 ? "h-5 w-5" : "h-[18px] w-[18px]"}
+        strokeWidth={2.25}
+        aria-hidden="true"
+      />
+      <span className="absolute -bottom-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border border-white bg-white px-1 text-[9px] font-extrabold leading-none text-[#0a0a0a] shadow-sm">
+        {rank}
+      </span>
+    </span>
+  );
+}
 
 const getTodayKey = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -79,66 +108,6 @@ const getDailyBreakdown = (entries) => {
     .sort((a, b) => b.date.localeCompare(a.date));
 };
 
-function LeaderboardDetailsRow({ member, isOpen, reduceMotion, colSpan }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="p-0">
-        <AnimatePresence initial={false}>
-          {isOpen && (
-            <motion.div
-              id={`leaderboard-details-${member.userId}`}
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.24, ease: "easeOut" }}
-              className="overflow-hidden"
-            >
-              <div className="border-t border-[#eaeaea] bg-[#fafafa] px-4 py-4 sm:px-5">
-                <div className="grid gap-3 text-xs sm:grid-cols-2">
-                  <p className="text-[#404040]">
-                    <span className="font-semibold text-[#0a0a0a]">
-                      {member.entries.length}
-                    </span>{" "}
-                    DPF {member.entries.length === 1 ? "submission" : "submissions"}
-                  </p>
-                  <p className="text-[#404040]">
-                    <span className="font-semibold text-[#0a0a0a]">
-                      {formatDuration(member.totalMinutes)}
-                    </span>{" "}
-                    total study time
-                  </p>
-                </div>
-
-                <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {member.dailyBreakdown.map((day) => (
-                    <div
-                      key={day.date}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#eaeaea] bg-white px-3 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-[#0a0a0a]">
-                          {formatDate(day.date)}
-                        </p>
-                        <p className="mt-1 text-[#737373]">
-                          {day.entries} {day.entries === 1 ? "entry" : "entries"} ·{" "}
-                          {formatDuration(day.minutes)}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-semibold text-[#0a0a0a] tabular-nums">
-                        {day.points} {day.points === 1 ? "pt" : "pts"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </td>
-    </tr>
-  );
-}
-
 function LeaderboardSkeleton({ reduceMotion }) {
   return (
     <motion.div
@@ -178,13 +147,12 @@ function LeaderboardSkeleton({ reduceMotion }) {
   );
 }
 
-export default function LeaderboardDashboard({ userLevel }) {
+export default function LeaderboardDashboard({ userLevel, currentUserId }) {
   const reduceMotion = useReducedMotion() ?? false;
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [expandedUserId, setExpandedUserId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -283,9 +251,6 @@ export default function LeaderboardDashboard({ userLevel }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#737373]">
-            
-          </p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0a0a0a]">
             {userLevel ? `${userLevel} Leaderboard` : "Leaderboard"}
           </h2>
@@ -339,7 +304,7 @@ export default function LeaderboardDashboard({ userLevel }) {
               </h3>
               <p className="mt-1 text-xs text-[#737373]">
                 Total points combine DPF submissions and daily study points.
-                Select a member row to inspect daily study logs.
+                Compare study time and streaks across your circle.
               </p>
             </div>
 
@@ -348,29 +313,23 @@ export default function LeaderboardDashboard({ userLevel }) {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-[#eaeaea] bg-[#fafafa] text-[11px] font-bold uppercase tracking-wider text-[#737373]">
-                      <th scope="col" className="px-4 py-3 sm:pl-5">
+                      <th scope="col" className="px-2 py-3 sm:px-4 sm:pl-5">
                         #
                       </th>
-                      <th scope="col" className="px-3 py-3">
+                      <th scope="col" className="px-2 py-3 sm:px-3">
                         Member
                       </th>
-                      <th scope="col" className="px-3 py-3 text-right">
+                      <th scope="col" className="px-2 py-3 text-right sm:px-3">
                         Points
                       </th>
                       <th
                         scope="col"
                         className="hidden px-3 py-3 text-right md:table-cell"
                       >
-                       Total Study time
+                        Total study time
                       </th>
-                      <th scope="col" className="px-3 py-3 text-right">
+                      <th scope="col" className="px-2 py-3 text-right sm:px-3">
                         Streak
-                      </th>
-                      <th
-                        scope="col"
-                        className="py-3 pl-2 pr-4 text-right sm:pr-5"
-                      >
-                        <span className="sr-only">Details</span>
                       </th>
                     </tr>
                   </thead>
@@ -389,102 +348,77 @@ export default function LeaderboardDashboard({ userLevel }) {
                     className="divide-y divide-[#efefef] text-sm"
                   >
                     {members.map((member, index) => {
-                      const isOpen = expandedUserId === member.userId;
-
+                      const isCurrentUser =
+                        currentUserId != null &&
+                        String(member.userId) === String(currentUserId);
                       return (
-                        <Fragment key={member.userId}>
-                          <motion.tr
-                            variants={rowVariants}
-                            className={`transition-colors ${
-                              isOpen ? "bg-[#fafafa]/80" : "hover:bg-[#fafafa]"
-                            }`}
-                          >
-                            <td className="px-4 py-3.5 align-middle sm:pl-5">
-                              <span
-                                className={`grid h-8 w-8 place-items-center rounded-lg border text-xs font-bold tabular-nums ${
-                                  index === 0
-                                    ? "border-amber-300 bg-gradient-to-br from-amber-200 to-yellow-400 text-amber-950 shadow-sm"
-                                    : index === 1
-                                      ? "border-slate-300 bg-gradient-to-br from-slate-100 to-slate-300 text-slate-800 shadow-sm"
-                                      : index === 2
-                                        ? "border-orange-300 bg-gradient-to-br from-orange-200 to-amber-500 text-orange-950 shadow-sm"
-                                        : "border-transparent bg-[#f5f5f5] text-[#0a0a0a]"
-                                }`}
-                              >
-                                {index + 1}
-                              </span>
-                            </td>
+                        <motion.tr
+                          key={member.userId}
+                          variants={rowVariants}
+                          className={`transition-colors ${
+                            isCurrentUser
+                              ? "bg-emerald-50/70 hover:bg-emerald-50"
+                              : PODIUM_ROW_STYLES[index] || "hover:bg-[#fafafa]"
+                          }`}
+                        >
+                          <td className="px-2 py-3.5 align-middle sm:px-4 sm:pl-5">
+                            <RankBadge rank={index + 1} />
+                          </td>
 
-                            <td className="max-w-[180px] px-3 py-3.5 align-middle sm:max-w-none">
+                          <td className="max-w-[180px] px-2 py-3.5 align-middle sm:max-w-none sm:px-3">
+                            <div className="flex min-w-0 items-center gap-1.5">
                               <p className="truncate font-semibold text-[#0a0a0a]">
                                 {member.memberName || "User"}
                               </p>
-                              <p className="mt-1 text-[11px] font-medium text-[#525252]">
-                                {member.level || "Level unavailable"}
-                              </p>
-                              <p className="mt-0.5 text-[11px] text-[#737373] sm:hidden tabular-nums">
-                                Total study time:{" "}
-                                {formatDuration(member.totalMinutes)}
-                              </p>
-                              <p className="mt-0.5 hidden text-[11px] text-[#737373] sm:block tabular-nums">
-                                {member.entries.length}{" "}
-                                {member.entries.length === 1
-                                  ? "submission"
-                                  : "submissions"}
-                              </p>
-                            </td>
+                              {isCurrentUser && (
+                                <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-800">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 truncate text-[11px] font-medium text-[#525252]">
+                              {member.level || "Level unavailable"}
+                            </p>
+                            <p className="mt-0.5 text-[10px] text-[#737373] md:hidden sm:text-[11px] tabular-nums">
+                              Study time: {formatDuration(member.totalMinutes)}
+                            </p>
+                            <p className="mt-0.5 hidden text-[11px] text-[#737373] md:block tabular-nums">
+                              {member.entries.length}{" "}
+                              {member.entries.length === 1
+                                ? "submission"
+                                : "submissions"}
+                            </p>
+                          </td>
 
-                            <td className="px-3 py-3.5 text-right align-middle font-bold text-[#0a0a0a] tabular-nums">
-                              {member.totalPoints}
-                            </td>
+                          <td className="whitespace-nowrap px-2 py-3.5 text-right align-middle font-bold text-[#0a0a0a] tabular-nums sm:px-3">
+                            {member.totalPoints}
+                          </td>
 
-                            <td className="hidden px-3 py-3.5 text-right align-middle text-xs font-medium text-[#737373] md:table-cell tabular-nums">
-                              {formatDuration(member.totalMinutes)}
-                            </td>
+                          <td className="hidden whitespace-nowrap px-3 py-3.5 text-right align-middle text-xs font-medium text-[#737373] md:table-cell tabular-nums">
+                            {formatDuration(member.totalMinutes)}
+                          </td>
 
-                            <td className="px-3 py-3.5 text-right align-middle">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[#eaeaea] bg-[#fafafa] px-2.5 py-1 text-xs font-semibold text-[#0a0a0a] tabular-nums">
-                                <Flame className="h-3.5 w-3.5 text-amber-500" />
+                          <td className="px-1.5 py-3.5 text-right align-middle sm:px-3">
+                            <span
+                              aria-label={`${member.currentStreak} ${
+                                member.currentStreak === 1 ? "day" : "days"
+                              } streak`}
+                              className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#eaeaea] bg-white/80 px-1.5 py-1 text-[10px] font-semibold text-[#0a0a0a] tabular-nums sm:gap-1.5 sm:px-2.5 sm:text-xs"
+                            >
+                              <Flame
+                                className="h-3 w-3 shrink-0 text-amber-500 sm:h-3.5 sm:w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span className="sm:hidden">
+                                {member.currentStreak}d
+                              </span>
+                              <span className="hidden sm:inline">
                                 {member.currentStreak}{" "}
                                 {member.currentStreak === 1 ? "day" : "days"}
                               </span>
-                            </td>
-
-                            <td className="py-3.5 pl-2 pr-4 text-right align-middle sm:pr-5">
-                              {/* <button
-                                type="button"
-                                aria-expanded={isOpen}
-                                aria-controls={`leaderboard-details-${member.userId}`}
-                                aria-label={
-                                  isOpen
-                                    ? `Collapse details for ${member.memberName || "User"}`
-                                    : `Expand details for ${member.memberName || "User"}`
-                                }
-                                onClick={() =>
-                                  setExpandedUserId(isOpen ? null : member.userId)
-                                }
-                                className="inline-flex hidden h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#737373] transition hover:border-[#e5e5e5] hover:bg-white hover:text-[#0a0a0a]"
-                              >
-                                <motion.span
-                                  animate={{ rotate: isOpen ? 180 : 0 }}
-                                  transition={{
-                                    duration: reduceMotion ? 0 : 0.18,
-                                  }}
-                                  className="grid place-items-center"
-                                >
-                                  <ChevronDown className="h-4 w-4" />
-                                </motion.span>
-                              </button> */}
-                            </td>
-                          </motion.tr>
-
-                          <LeaderboardDetailsRow
-                            member={member}
-                            isOpen={isOpen}
-                            reduceMotion={reduceMotion}
-                            colSpan={6}
-                          />
-                        </Fragment>
+                            </span>
+                          </td>
+                        </motion.tr>
                       );
                     })}
                   </motion.tbody>

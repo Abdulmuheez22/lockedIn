@@ -43,6 +43,150 @@ const formatDuration = (minutes) => {
   return `${remainder}m`;
 };
 
+const getStudyTimeTrend = (entries) => {
+  const minutesByDate = new Map();
+  entries.forEach((entry) => {
+    const date =
+      typeof entry.entryDate === "string" ? entry.entryDate.slice(0, 10) : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    minutesByDate.set(
+      date,
+      (minutesByDate.get(date) ?? 0) + (Number(entry.studyMinutes) || 0),
+    );
+  });
+
+  const latestDate = [...minutesByDate.keys()].sort().at(-1);
+  if (!latestDate) return [];
+
+  return Array.from({ length: 14 }, (_, index) => {
+    const date = shiftDateKey(latestDate, index - 13);
+    return { date, minutes: minutesByDate.get(date) ?? 0 };
+  });
+};
+
+function StudyTimeTrend({ data }) {
+  const width = 720;
+  const height = 180;
+  const maxMinutes = Math.max(...data.map((point) => point.minutes), 60);
+  const yMax = Math.ceil(maxMinutes / 60) * 60;
+  const points = data.map((point, index) => ({
+    ...point,
+    x: (width * index) / (data.length - 1),
+    y: height - (point.minutes / yMax) * height,
+  }));
+  const linePath = points
+    .map((point, index) =>
+      `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`,
+    )
+    .join(" ");
+  const areaPath = `${linePath} L ${points.at(-1).x} ${height} L ${points[0].x} ${height} Z`;
+  const dateLabel = (date) =>
+    new Intl.DateTimeFormat("en", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${date}T00:00:00Z`));
+  const xLabelIndexes = [0, 4, 9, 13];
+
+  return (
+    <figure className="rounded-3xl border border-[#eaeaea] bg-white p-4 shadow-xs sm:p-7">
+      <figcaption className="mb-5">
+        <h3 className="text-base font-bold tracking-tight text-[#0a0a0a]">
+          Daily study time
+        </h3>
+        <p className="mt-1 text-sm leading-5 text-[#525252]">
+          Study minutes per day across the latest 14-day window ending{" "}
+          {dateLabel(data.at(-1).date)}.
+        </p>
+      </figcaption>
+      <div className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2">
+        <div
+          aria-hidden="true"
+          className="flex h-40 flex-col justify-between text-right text-xs font-medium leading-none text-[#525252] sm:h-52"
+        >
+          <span>{formatDuration(yMax)}</span>
+          <span>{formatDuration(yMax / 2)}</span>
+          <span>0m</span>
+        </div>
+        <svg
+          className="h-40 w-full overflow-visible sm:h-52"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Area line chart of daily study time over the latest 14-day window"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="study-time-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#6366f1" stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#6366f1" stopOpacity="0.03" />
+            </linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((fraction) => {
+            const y = height * fraction;
+            return (
+              <g key={fraction}>
+                <line
+                  x1="0"
+                  x2={width}
+                  y1={y}
+                  y2={y}
+                  stroke="#e5e7eb"
+                  strokeDasharray="4 5"
+                />
+              </g>
+            );
+          })}
+          <path d={areaPath} fill="url(#study-time-area)" />
+          <path
+            d={linePath}
+            fill="none"
+            stroke="#4f46e5"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {points.map((point) => (
+            <circle
+              key={point.date}
+              cx={point.x}
+              cy={point.y}
+              r="3.5"
+              fill="#fff"
+              stroke="#4f46e5"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            >
+              <title>
+                {dateLabel(point.date)}: {formatDuration(point.minutes)}
+              </title>
+            </circle>
+          ))}
+        </svg>
+        <div
+          aria-hidden="true"
+          className="col-start-2 grid grid-cols-4 pt-2 text-[11px] font-medium text-[#525252] sm:text-xs"
+        >
+          {xLabelIndexes.map((index, labelIndex) => (
+            <span
+              key={points[index].date}
+              className={
+                labelIndex === 0
+                  ? "text-left"
+                  : labelIndex === xLabelIndexes.length - 1
+                    ? "text-right"
+                    : "text-center"
+              }
+            >
+              {dateLabel(points[index].date)}
+            </span>
+          ))}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
 const getCurrentStreak = (entries) => {
   const dates = new Set(entries.map((entry) => entry.entryDate));
   let currentDate = getTodayKey();
@@ -203,6 +347,7 @@ export default function MemberAnalyticsDashboard({ userData }) {
   const focusLevels = getValueCounts(filteredEntries, "focusLevel");
   const emotionalStates = getValueCounts(filteredEntries, "emotionalState");
   const understandingLevels = getValueCounts(filteredEntries, "understanding");
+  const studyTimeTrend = getStudyTimeTrend(filteredEntries);
   const recentEntries = [...filteredEntries]
     .sort((a, b) => b.entryDate.localeCompare(a.entryDate))
     .slice(0, 3);
@@ -225,7 +370,7 @@ export default function MemberAnalyticsDashboard({ userData }) {
               "Study and reflection metrics from your submitted DPFs"}
           </p>
         </div>
-        <div className="flex flex-wrap gap-1 rounded-xl border border-[#e5e5e5] bg-[#fafafa] p-1">
+        {/* <div className="flex flex-wrap gap-1 rounded-xl border border-[#e5e5e5] bg-[#fafafa] p-1">
           {timeRanges.map((item) => (
             <button
               key={item.value}
@@ -240,7 +385,7 @@ export default function MemberAnalyticsDashboard({ userData }) {
               {item.label}
             </button>
           ))}
-        </div>
+        </div> */}
       </header>
 
       {error && (
@@ -342,6 +487,10 @@ export default function MemberAnalyticsDashboard({ userData }) {
               </motion.div>
             ))}
           </motion.div>
+
+          {studyTimeTrend.length > 0 && (
+            <StudyTimeTrend data={studyTimeTrend} />
+          )}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <DistributionPanel
