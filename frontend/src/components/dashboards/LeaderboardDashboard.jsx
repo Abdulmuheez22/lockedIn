@@ -194,16 +194,17 @@ export default function LeaderboardDashboard({ userLevel, currentUserId }) {
     const grouped = new Map();
     entries.forEach((entry) => {
       if (!entry?.userId) return;
-      if (!grouped.has(entry.userId)) {
-        grouped.set(entry.userId, {
-          userId: entry.userId,
+      const userId = String(entry.userId);
+      if (!grouped.has(userId)) {
+        grouped.set(userId, {
+          userId,
           memberName: entry.memberName,
           level: entry.level,
           entries: [],
         });
       }
       if (entry.id != null) {
-        grouped.get(entry.userId).entries.push(entry);
+        grouped.get(userId).entries.push(entry);
       }
     });
 

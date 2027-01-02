@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -73,6 +73,8 @@ function Navbar() {
     () => typeof window !== "undefined" && window.scrollY > 8,
   );
   const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -87,6 +89,22 @@ function Navbar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onPointerDown = (event) => {
+      if (
+        !menuButtonRef.current?.contains(event.target) &&
+        !mobileMenuRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
 
   const navLink =
     "inline-flex min-h-[44px] items-center text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950 focus-visible:rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500";
@@ -129,6 +147,7 @@ function Navbar() {
 
         <button
           type="button"
+          ref={menuButtonRef}
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
@@ -140,6 +159,7 @@ function Navbar() {
 
       {open && (
         <nav
+          ref={mobileMenuRef}
           className="border-t border-neutral-200 bg-white/95 backdrop-blur-md lg:hidden"
           aria-label="Mobile"
         >

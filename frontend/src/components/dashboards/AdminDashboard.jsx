@@ -653,10 +653,9 @@ export default function AdminDashboard() {
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#525252] transition hover:bg-[#f5f5f5] hover:text-[#0a0a0a] md:hidden"
-            aria-label="Cancel and close navigation"
+            aria-label="Close navigation"
           >
             <X className="h-5 w-5 text-[#0a0a0a] transition-transform duration-200 group-hover:rotate-90 group-hover:scale-110 group-active:scale-90" />
-            Cancel
           </button>
         </div>
 
