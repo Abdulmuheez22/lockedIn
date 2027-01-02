@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import {
   createTutorial,
+  deleteAdminMember,
   deleteMaterial,
   dpfRegistration,
   fetchTodayDpfStatus,
@@ -234,6 +235,10 @@ export default function AdminDashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingMaterial, setDeletingMaterial] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [memberToDelete, setMemberToDelete] = useState(null);
+  const [memberDeleteConfirmation, setMemberDeleteConfirmation] = useState("");
+  const [deletingMember, setDeletingMember] = useState(false);
+  const [memberDeleteError, setMemberDeleteError] = useState("");
   const [dpfModalOpen, setDpfModalOpen] = useState(false);
   const [confirmDpf, setConfirmDpf] = useState(false);
   const [dpfForm, setDpfForm] = useState(EMPTY_DPF_FORM);
@@ -529,6 +534,37 @@ export default function AdminDashboard() {
       );
     } finally {
       setDeletingMaterial(false);
+    }
+  };
+  const handleDeleteMember = async () => {
+    if (
+      !memberToDelete ||
+      memberDeleteConfirmation.trim() !== "admin" ||
+      deletingMember
+    ) {
+      return;
+    }
+
+    setDeletingMember(true);
+    setMemberDeleteError("");
+    try {
+      await deleteAdminMember(
+        memberToDelete.id,
+        memberDeleteConfirmation,
+      );
+      setMembers((current) =>
+        current.filter((member) => member.id !== memberToDelete.id),
+      );
+      setMemberToDelete(null);
+      setMemberDeleteConfirmation("");
+    } catch (error) {
+      setMemberDeleteError(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Unable to delete this member account. Please try again.",
+      );
+    } finally {
+      setDeletingMember(false);
     }
   };
   const initials =
@@ -1269,11 +1305,31 @@ export default function AdminDashboard() {
                                           <span className="text-sm font-medium text-[#262626]">
                                             {member.fullName}
                                           </span>
-                                          {member.department && (
-                                            <span className="text-xs text-[#737373]">
-                                              {member.department}
-                                            </span>
-                                          )}
+                                          <div className="flex items-center gap-3">
+                                            {member.department && (
+                                              <span className="text-xs text-[#737373]">
+                                                {member.department}
+                                              </span>
+                                            )}
+                                            {member.role === "member" && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setMemberDeleteError("");
+                                                  setMemberDeleteConfirmation("");
+                                                  setMemberToDelete(member);
+                                                }}
+                                                className="rounded-lg p-2 text-[#737373] transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                                aria-label={`Delete ${member.fullName}'s account`}
+                                                title={`Delete ${member.fullName}'s account`}
+                                              >
+                                                <Trash2
+                                                  className="h-4 w-4"
+                                                  aria-hidden="true"
+                                                />
+                                              </button>
+                                            )}
+                                          </div>
                                         </li>
                                       ))}
                                     </ul>
@@ -2058,6 +2114,90 @@ export default function AdminDashboard() {
             {deleteError && (
               <p role="alert" className="mt-3 text-xs font-medium text-red-700">
                 {deleteError}
+              </p>
+            )}
+          </div>
+        </ConfirmDialog>
+      )}
+
+      {memberToDelete && (
+        <ConfirmDialog
+          title="Delete member account?"
+          onClose={() => {
+            if (!deletingMember) {
+              setMemberDeleteError("");
+              setMemberDeleteConfirmation("");
+              setMemberToDelete(null);
+            }
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMemberDeleteError("");
+                  setMemberDeleteConfirmation("");
+                  setMemberToDelete(null);
+                }}
+                disabled={deletingMember}
+                className="rounded-xl border border-[#e5e5e5] px-4 py-2.5 text-xs font-semibold text-[#404040] hover:bg-[#fafafa] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteMember}
+                disabled={
+                  deletingMember ||
+                  memberDeleteConfirmation.trim() !== "admin"
+                }
+                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deletingMember && (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Delete account
+              </button>
+            </>
+          }
+        >
+          <div className="rounded-xl border border-red-100 bg-red-50/60 p-4">
+            <p className="text-sm font-semibold text-[#0a0a0a]">
+              This permanently deletes{" "}
+              <span className="break-words [overflow-wrap:anywhere]">
+                {memberToDelete.fullName}
+              </span>
+              's member account and cannot be undone.
+            </p>
+            <label
+              htmlFor="member-delete-confirmation"
+              className="mt-4 block text-xs font-medium text-[#404040]"
+            >
+              Type <span className="font-bold text-[#0a0a0a]">admin</span> to
+              confirm. Uppercase input is accepted and converted to lowercase.
+            </label>
+            <input
+              id="member-delete-confirmation"
+              type="text"
+              autoComplete="off"
+              spellCheck="false"
+              value={memberDeleteConfirmation}
+              onChange={(event) =>
+                setMemberDeleteConfirmation(event.target.value.toLowerCase())
+              }
+              disabled={deletingMember}
+              className="mt-2 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm text-[#0a0a0a] outline-none transition focus:border-[#0a0a0a] focus:ring-2 focus:ring-[#0a0a0a]/10 disabled:bg-[#f5f5f5]"
+              aria-describedby={
+                memberDeleteError ? "member-delete-error" : undefined
+              }
+            />
+            {memberDeleteError && (
+              <p
+                id="member-delete-error"
+                role="alert"
+                className="mt-3 text-xs font-medium text-red-700"
+              >
+                {memberDeleteError}
               </p>
             )}
           </div>

@@ -3,6 +3,7 @@ import {
   fetchDpfAnalyticsHandler,
   fetchAllDpfAnalyticsHandler,
   fetchAdminMembersHandler,
+  deleteAdminMemberHandler,
   fetchLeaderboardHandler,
   dpfRegistrationHandler,
   fetchTodayDpfStatusHandler,
@@ -20,6 +21,13 @@ dpfRouter.get("/fetchLeaderboard", verifyJWT, fetchLeaderboardHandler);
 dpfRouter.get("/admin/analytics",verifyJWT,requireAdmin,fetchAllDpfAnalyticsHandler);
 
 dpfRouter.get("/admin/members", verifyJWT, requireAdmin, fetchAdminMembersHandler);
+
+dpfRouter.delete(
+  "/admin/members/:id",
+  verifyJWT,
+  requireAdmin,
+  deleteAdminMemberHandler,
+);
 
 dpfRouter.get("/today", verifyJWT,  fetchTodayDpfStatusHandler);
 

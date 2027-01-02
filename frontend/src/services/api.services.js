@@ -71,6 +71,13 @@ export const fetchAdminMembers = async () => {
   return res.data;
 }
 
+export const deleteAdminMember = async (id, confirmation) => {
+  const res = await api.delete(`/dpf/admin/members/${id}`, {
+    data: { confirmation },
+  });
+  return res.data;
+};
+
 export const fetchLeaderboardEntries = async ({ signal } = {}) => {
   const res = await api.get("/dpf/fetchLeaderboard", { signal });
   return res.data;

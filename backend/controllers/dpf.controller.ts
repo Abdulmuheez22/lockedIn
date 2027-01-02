@@ -1,8 +1,9 @@
 import type { Request, Response } from "express";
 import { dpfSchema } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
-import { dpfTable, usersTable } from "../src/db/schema.js";
+import { dpfTable, documents, usersTable } from "../src/db/schema.js";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
 
 const ADMIN_MEMBER_LEVELS = [
   "100 Level",
@@ -204,6 +205,7 @@ export const fetchAdminMembersHandler = async (
         fullName: usersTable.fullName,
         level: usersTable.level,
         department: usersTable.department,
+        role: usersTable.role,
       })
       .from(usersTable)
       .where(inArray(usersTable.level, ADMIN_MEMBER_LEVELS))
@@ -213,6 +215,87 @@ export const fetchAdminMembersHandler = async (
   } catch (error) {
     console.error("fetchAdminMembersHandler error:", error);
     return res.status(500).json({ message: "Error fetching members" });
+  }
+};
+
+export const deleteAdminMemberHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  if (!req.userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const memberId = z.string().uuid().safeParse(req.params.id);
+  if (!memberId.success) {
+    return res.status(400).json({ message: "Invalid member id" });
+  }
+
+  if (
+    typeof req.body?.confirmation !== "string" ||
+    req.body.confirmation.trim().toLowerCase() !== "admin"
+  ) {
+    return res.status(400).json({ message: 'Type "admin" to confirm deletion' });
+  }
+
+  if (memberId.data === req.userId) {
+    return res.status(400).json({ message: "You cannot delete your own account" });
+  }
+
+  try {
+    const [member] = await db
+      .select({
+        id: usersTable.id,
+        role: usersTable.role,
+        level: usersTable.level,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, memberId.data))
+      .limit(1);
+
+    if (!member) {
+      return res.status(404).json({ message: "Member account not found" });
+    }
+
+    if (
+      member.role !== "member" ||
+      !ADMIN_MEMBER_LEVELS.some((level) => level === member.level)
+    ) {
+      return res.status(403).json({ message: "Only member accounts can be deleted" });
+    }
+
+    const [uploadedResource] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.uploaderId, member.id))
+      .limit(1);
+
+    if (uploadedResource) {
+      return res.status(409).json({
+        message:
+          "This member has uploaded shared resources. Delete those resources before deleting the account.",
+      });
+    }
+
+    const [deletedMember] = await db
+      .delete(usersTable)
+      .where(
+        and(
+          eq(usersTable.id, member.id),
+          eq(usersTable.role, "member"),
+          inArray(usersTable.level, ADMIN_MEMBER_LEVELS),
+        ),
+      )
+      .returning({ id: usersTable.id });
+
+    if (!deletedMember) {
+      return res.status(404).json({ message: "Member account not found" });
+    }
+
+    return res.status(200).json({ message: "Member account deleted successfully" });
+  } catch (error) {
+    console.error("deleteAdminMemberHandler error:", error);
+    return res.status(500).json({ message: "Unable to delete member account" });
   }
 };
 
