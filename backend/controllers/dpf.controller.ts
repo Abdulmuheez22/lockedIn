@@ -2,7 +2,14 @@ import type { Request, Response } from "express";
 import { dpfSchema } from "../utils/zodshema.js";
 import { db } from "../src/index.js";
 import { dpfTable, usersTable } from "../src/db/schema.js";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+
+const ADMIN_MEMBER_LEVELS = [
+  "100 Level",
+  "200 Level",
+  "300 Level",
+  "400 Level",
+] as const;
 
 const getTodayEntryDate = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
@@ -186,6 +193,29 @@ export const fetchAllDpfAnalyticsHandler = async (
   }
 };
 
+export const fetchAdminMembersHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const members = await db
+      .select({
+        id: usersTable.id,
+        fullName: usersTable.fullName,
+        level: usersTable.level,
+        department: usersTable.department,
+      })
+      .from(usersTable)
+      .where(inArray(usersTable.level, ADMIN_MEMBER_LEVELS))
+      .orderBy(asc(usersTable.level), asc(usersTable.fullName));
+
+    return res.status(200).json({ members });
+  } catch (error) {
+    console.error("fetchAdminMembersHandler error:", error);
+    return res.status(500).json({ message: "Error fetching members" });
+  }
+};
+
 export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
   try {
     if (!req.userId) {
@@ -204,28 +234,18 @@ export const fetchLeaderboardHandler = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    const leaderboardQuery = db
+    const entries = await db
       .select({
         id: dpfTable.id,
-        userId: dpfTable.userId,
+        userId: usersTable.id,
         memberName: usersTable.fullName,
         level: usersTable.level,
         entryDate: dpfTable.entryDate,
         studyMinutes: dpfTable.studyMinutes,
       })
-      .from(dpfTable)
-      .innerJoin(usersTable, eq(dpfTable.userId, usersTable.id));
-
-    const entries = await leaderboardQuery
-      .where(
-        and(
-          or(
-            eq(usersTable.role, "member"),
-            eq(usersTable.id, req.userId),
-          ),
-          eq(usersTable.level, requestingUser.level),
-        ),
-      )
+      .from(usersTable)
+      .leftJoin(dpfTable, eq(dpfTable.userId, usersTable.id))
+      .where(eq(usersTable.level, requestingUser.level))
       .orderBy(desc(dpfTable.entryDate));
 
     return res.status(200).json({ entries });

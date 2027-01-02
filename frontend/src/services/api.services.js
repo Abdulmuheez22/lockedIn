@@ -66,8 +66,13 @@ export const fetchAdminDpfAnalytics = async () => {
   return res.data;
 }
 
-export const fetchLeaderboardEntries = async () => {
-  const res = await api.get("/dpf/fetchLeaderboard");
+export const fetchAdminMembers = async () => {
+  const res = await api.get("/dpf/admin/members");
+  return res.data;
+}
+
+export const fetchLeaderboardEntries = async ({ signal } = {}) => {
+  const res = await api.get("/dpf/fetchLeaderboard", { signal });
   return res.data;
 }
 

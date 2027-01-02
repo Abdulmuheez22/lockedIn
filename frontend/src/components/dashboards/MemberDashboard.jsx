@@ -1027,13 +1027,12 @@ export default function MemberDashboard() {
             <section className="space-y-5">
               <header>
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#737373]">
-                  Keep learning
+                  
                 </p>
                 <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0a0a0a]">
                   Tutorials
                 </h2>
                 <p className="mt-1 text-sm text-[#737373]">
-                  Browse scheduled tutorials and open their learning links.
                 </p>
               </header>
 

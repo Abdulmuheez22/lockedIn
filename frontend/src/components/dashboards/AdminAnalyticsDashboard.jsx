@@ -439,7 +439,7 @@ export default function AdminAnalyticsDashboard({ view = "personal" }) {
   const courseCount = countValues(entries, "coursesStudied", true).length;
   const today = getTodayKey();
   const levelGroups = useMemo(() => {
-    const levelNames = new Set([...availableLevels, "200 Level"]);
+    const levelNames = new Set([...availableLevels, "200 Level", "400 Level"]);
     entries.forEach((entry) => {
       const level =
         typeof entry.level === "string" && entry.level.trim()

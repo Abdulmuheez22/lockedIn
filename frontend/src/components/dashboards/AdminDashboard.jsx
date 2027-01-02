@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -40,6 +41,7 @@ import {
   fetchTodayDpfStatus,
   fetchTutorials,
   fetchMaterials,
+  fetchAdminMembers,
   fetchUserData,
   removeTutorial,
   signOut,
@@ -58,12 +60,15 @@ const NAV_ITEMS = [
   { id: "leaderboard", label: "Leaderboard", icon: Trophy },
   { id: "personal-analytics", label: "Personal analytics", icon: BarChart3 },
   { id: "general-analytics", label: "General analytics", icon: Users },
+  { id: "members", label: "Members", icon: Users },
   { id: "library", label: "Library", icon: Library },
   { id: "upload", label: "Upload resources", icon: Upload },
   { id: "tutorials", label: "Tutorials", icon: GraduationCap },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "profile", label: "Profile", icon: UserRound },
 ];
+
+const MEMBER_LEVELS = ["100 Level", "200 Level", "300 Level", "400 Level"];
 
 const EMPTY_TUTORIAL_FORM = {
   title: "",
@@ -216,6 +221,11 @@ export default function AdminDashboard() {
   const isSidebarExpanded = sidebarHovered || mobileMenuOpen;
   const [search, setSearch] = useState("");
   const [user, setUser] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [membersError, setMembersError] = useState("");
+  const [membersReloadKey, setMembersReloadKey] = useState(0);
+  const [openMemberLevels, setOpenMemberLevels] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [materialsLoadError, setMaterialsLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -262,6 +272,18 @@ export default function AdminDashboard() {
     if (tab === "dpf") refreshDpfStatus();
     setActiveTab(tab);
   };
+  const toggleMemberLevel = (level) => {
+    setOpenMemberLevels((current) =>
+      current.includes(level)
+        ? current.filter((openLevel) => openLevel !== level)
+        : [...current, level],
+    );
+  };
+  const retryFetchMembers = () => {
+    setMembersLoading(true);
+    setMembersError("");
+    setMembersReloadKey((key) => key + 1);
+  };
 
   useEffect(() => {
     let active = true;
@@ -305,6 +327,34 @@ export default function AdminDashboard() {
       active = false;
     };
   }, [reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchAdminMembers()
+      .then((result) => {
+        if (!Array.isArray(result?.members)) {
+          throw new Error("The members response was invalid.");
+        }
+        if (active) setMembers(result.members);
+      })
+      .catch((error) => {
+        if (active) {
+          setMembersError(
+            error?.response?.data?.message ||
+              error?.message ||
+              "Unable to load members.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setMembersLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [membersReloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -1140,6 +1190,110 @@ export default function AdminDashboard() {
                 />
               )}
 
+              {activeTab === "members" && (
+                <div className="space-y-6">
+                  <SectionHeading
+                    eyebrow="Directory"
+                    title="Members"
+                    description="Browse users grouped by academic level."
+                  />
+                  <Panel>
+                    {membersLoading ? (
+                      <div role="status" className="py-8 text-center">
+                        <LoaderCircle className="mx-auto h-6 w-6 animate-spin text-[#0a0a0a]" />
+                        <p className="mt-3 text-sm text-[#737373]">
+                          Loading members...
+                        </p>
+                      </div>
+                    ) : membersError ? (
+                      <div className="py-6 text-center">
+                        <p role="alert" className="text-sm text-rose-700">
+                          {membersError}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={retryFetchMembers}
+                          className="mt-4 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#262626]"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {MEMBER_LEVELS.map((level) => {
+                          const levelMembers = members.filter(
+                            (member) => member.level === level,
+                          );
+                          const isOpen = openMemberLevels.includes(level);
+                          const sectionId = `members-${level
+                            .replace(/\s+/g, "-")
+                            .toLowerCase()}`;
+
+                          return (
+                            <section
+                              key={level}
+                              className="overflow-hidden rounded-xl border border-[#eaeaea]"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => toggleMemberLevel(level)}
+                                aria-expanded={isOpen}
+                                aria-controls={sectionId}
+                                className="flex w-full items-center justify-between gap-4 bg-white px-4 py-4 text-left transition hover:bg-[#fafafa] sm:px-5"
+                              >
+                                <span className="font-semibold text-[#0a0a0a]">
+                                  {level} Members
+                                </span>
+                                <span className="flex items-center gap-3">
+                                  <span className="rounded-full bg-[#f5f5f5] px-2.5 py-1 text-xs font-semibold text-[#525252]">
+                                    {levelMembers.length}
+                                  </span>
+                                  <ChevronDown
+                                    className={`h-4 w-4 text-[#737373] transition-transform ${
+                                      isOpen ? "rotate-180" : ""
+                                    }`}
+                                  />
+                                </span>
+                              </button>
+                              {isOpen && (
+                                <div
+                                  id={sectionId}
+                                  className="border-t border-[#eaeaea] bg-[#fafafa] px-4 py-3 sm:px-5"
+                                >
+                                  {levelMembers.length ? (
+                                    <ul className="divide-y divide-[#eaeaea]">
+                                      {levelMembers.map((member) => (
+                                        <li
+                                          key={member.id}
+                                          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-1 last:pb-1"
+                                        >
+                                          <span className="text-sm font-medium text-[#262626]">
+                                            {member.fullName}
+                                          </span>
+                                          {member.department && (
+                                            <span className="text-xs text-[#737373]">
+                                              {member.department}
+                                            </span>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p className="py-2 text-sm text-[#737373]">
+                                      No members in this level yet.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </section>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </Panel>
+                </div>
+              )}
+
               {activeTab === "library" && (
                 <div className="space-y-6">
                   <SectionHeading
@@ -1365,14 +1519,14 @@ export default function AdminDashboard() {
               {activeTab === "notifications" && (
                 <div className="space-y-6">
                   <SectionHeading
-                    eyebrow="Workspace activity"
+                    eyebrow=""
                     title="Notifications"
-                    description="Read-only library activity. Notification delivery is not connected yet."
+                    description=""
                     action={
                       <button
                         type="button"
                         disabled
-                        title="Notification creation is unavailable until a backend endpoint is added"
+                        title=""
                         className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-xs font-semibold text-white opacity-50"
                       >
                         <Plus className="h-4 w-4" />
@@ -1381,22 +1535,21 @@ export default function AdminDashboard() {
                     }
                   />
                   <Panel>
-                    <div className="mb-5 rounded-xl border border-[#eaeaea] bg-[#fafafa] p-4">
+                    {/* <div className="mb-5 rounded-xl border border-[#eaeaea] bg-[#fafafa] p-4">
                       <p className="text-xs font-semibold text-[#0a0a0a]">
-                        Notifications are read-only
                       </p>
                       <p className="mt-1 text-xs leading-5 text-[#404040]">
                         The backend does not currently provide notification
                         storage or delivery. New notification creation is
                         disabled until that API exists.
                       </p>
-                    </div>
+                    </div> */}
                     <div className="space-y-3">
                       {[
                         materials.length
                           ? {
                               icon: Library,
-                              title: "Shared library has resources",
+                              title: "Library has resources",
                               detail: `${materials.length} ${
                                 materials.length === 1 ? "document is" : "documents are"
                               } available in the library.`,
@@ -1527,10 +1680,6 @@ export default function AdminDashboard() {
                         </div>
                       ))}
                     </div>
-                    <p className="mt-5 rounded-xl border border-[#f0f0f0] bg-[#fafafa] p-3 text-[11px] leading-5 text-[#737373]">
-                      Profile editing is not available in the current API. This
-                      view is read-only.
-                    </p>
                   </section>
 
                   <section className="flex flex-col gap-5 rounded-[2rem] border border-rose-100 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-7">

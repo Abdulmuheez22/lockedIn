@@ -202,7 +202,9 @@ export default function LeaderboardDashboard({ userLevel, currentUserId }) {
           entries: [],
         });
       }
-      grouped.get(entry.userId).entries.push(entry);
+      if (entry.id != null) {
+        grouped.get(entry.userId).entries.push(entry);
+      }
     });
 
     return [...grouped.values()]

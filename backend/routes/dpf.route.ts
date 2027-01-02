@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   fetchDpfAnalyticsHandler,
   fetchAllDpfAnalyticsHandler,
+  fetchAdminMembersHandler,
   fetchLeaderboardHandler,
   dpfRegistrationHandler,
   fetchTodayDpfStatusHandler,
@@ -17,6 +18,8 @@ dpfRouter.get("/analytics", verifyJWT, fetchDpfAnalyticsHandler);
 dpfRouter.get("/fetchLeaderboard", verifyJWT, fetchLeaderboardHandler);
 
 dpfRouter.get("/admin/analytics",verifyJWT,requireAdmin,fetchAllDpfAnalyticsHandler);
+
+dpfRouter.get("/admin/members", verifyJWT, requireAdmin, fetchAdminMembersHandler);
 
 dpfRouter.get("/today", verifyJWT,  fetchTodayDpfStatusHandler);
 
